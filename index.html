@@ -224,9 +224,120 @@ footer{padding:28px 3px 0;color:var(--muted);font-size:10px;text-align:center}
 .weather-emoji:hover{transform:translateY(-5px) rotate(-2deg)}
 .compare-card{padding:22px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center}
 .compare-col{padding:5px 20px}.compare-icon{font-size:38px;margin:12px 0}.compare-temp{font:600 30px "Space Grotesk"}.compare-divider{font:600 10px "Space Grotesk";letter-spacing:2px;color:var(--muted)}
-.trend-up{color:var(--hot)}.trend-down{color:var(--accent2)}.trend-stable{color:var(--muted)}
+.trend-up{color:var(--warning)}.trend-down{color:var(--accent2)}.trend-stable{color:var(--muted)}
 @keyframes floatOrb{0%,100%{transform:translate(0,0)}50%{transform:translate(-20px,14px)}}
 @media(max-width:700px){.compare-card{padding:16px}.compare-col{padding:4px 8px}.compare-icon{font-size:32px}.compare-temp{font-size:25px}.scene-moon{width:80px;height:80px}}
+
+
+/* ATMOS 3.0 UX refinement */
+:root{--focus:rgba(139,124,255,.45);--success:#5de1c4}
+body{line-height:1.45}
+button,input{min-height:42px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button{transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+.app{padding-top:24px}
+.topbar{position:sticky;top:0;z-index:900;padding:10px 0;background:linear-gradient(180deg,rgba(7,10,18,.92),rgba(7,10,18,.55),transparent);backdrop-filter:blur(12px)}
+body.light .topbar{background:linear-gradient(180deg,rgba(238,242,248,.94),rgba(238,242,248,.6),transparent)}
+.search-wrap{position:relative;margin-bottom:18px}
+.searchbar{margin-bottom:0;box-shadow:0 18px 55px rgba(0,0,0,.22)}
+.searchbar:focus-within{border-color:var(--focus);box-shadow:0 0 0 4px rgba(139,124,255,.08),var(--shadow)}
+.searchbar>span{font-size:20px;color:var(--muted);padding-left:4px}
+.search-results{display:none;position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:1200;padding:8px;border:1px solid var(--border);background:var(--panel2);border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(24px)}
+.search-results.show{display:block}
+.search-result{width:100%;display:flex;align-items:center;gap:12px;border:0;background:transparent;color:var(--text);padding:11px 12px;border-radius:12px;text-align:left}
+.search-result:hover{background:rgba(139,124,255,.10);transform:none}
+.search-result .pin{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(139,124,255,.12);color:var(--accent)}
+.search-result strong{display:block;font-size:13px}.search-result small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.search-meta{padding:7px 10px 5px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1.4px}
+.quick-links{display:flex;gap:8px;overflow:auto;padding:2px 1px 5px;margin-bottom:18px;scrollbar-width:none}
+.quick-links::-webkit-scrollbar{display:none}
+.quick-link{flex:0 0 auto;border:1px solid var(--border);background:rgba(255,255,255,.035);color:var(--muted);border-radius:999px;padding:8px 12px;font-size:11px;min-height:36px}
+.quick-link:hover{color:var(--text);border-color:var(--focus)}
+.context-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}
+.context-row .context-label{font-size:11px;color:var(--muted)}
+.context-actions{display:flex;gap:8px;overflow:auto;scrollbar-width:none}
+.context-actions::-webkit-scrollbar{display:none}
+.history,.favorites{margin:0;gap:7px}
+.history button,.favorite{background:rgba(255,255,255,.035);border-color:var(--border);min-height:34px}
+.history button:hover,.favorite:hover{color:var(--text);border-color:var(--focus);transform:translateY(-1px)}
+.empty-context{font-size:11px;color:var(--muted)}
+.layout{gap:16px}
+.hero{min-height:420px;padding:32px}
+.hero .location{font-size:clamp(24px,2.5vw,32px)}
+.hero .status-pill{white-space:nowrap}
+.current{gap:28px;margin:8px 0}
+.weather-emoji{font-size:86px;min-width:92px;text-align:center}
+.temp{font-size:clamp(70px,7vw,92px)}
+.hero-bottom{border-top:1px solid var(--border);padding-top:18px;margin-top:10px}
+.advice{font-size:13px;line-height:1.6}
+.stat{min-height:132px;padding:17px}
+.stat-icon{margin-bottom:13px}
+.stat-label{font-size:10px}
+.stat-value{font-size:23px}
+.section-title{margin:34px 2px 12px}
+.section-title h2{font-size:17px}
+.section-title span{font-size:10px}
+.section-title .section-kicker{display:inline-flex;align-items:center;gap:5px}
+.insight-grid{grid-template-columns:1.25fr .9fr .9fr}
+.score-card{grid-column:auto;min-height:145px}
+.score-ring{width:96px;height:96px}
+.score-copy p{max-width:560px}
+.insight{min-height:145px}
+.insight .big{font-size:20px}
+.score-breakdown{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.score-chip{font-size:10px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:5px 8px;background:rgba(255,255,255,.025)}
+.plan-card{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}
+.compare-card{min-height:150px}
+.chart-card{height:350px;padding:18px}
+.chart-wrap{height:275px}
+.forecast{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.day{min-width:0;min-height:150px;padding:17px 10px}
+.day:hover{transform:translateY(-2px);border-color:rgba(139,124,255,.28)}
+.day-icon{font-size:28px;margin:12px 0}
+.bottom-grid{gap:16px;margin-top:22px}
+.map-card{min-height:450px}
+#map{height:450px}
+.map-overlay{font-size:11px;display:flex;align-items:center;gap:7px}
+.map-overlay:before{content:'⌖';font-size:14px;color:var(--accent2)}
+.loading{inset:auto 22px 22px auto;display:none;background:transparent;backdrop-filter:none;z-index:1500;place-items:initial}
+.loading.show{display:block}
+.loader-box{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--border);border-radius:14px;background:var(--panel2);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.loader-box p{margin:0;font-size:12px;color:var(--text)}
+.spinner{width:18px;height:18px;border-width:2px;margin:0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:1600;max-width:min(520px,calc(100% - 32px));padding:12px 15px;border:1px solid var(--border);border-radius:14px;background:var(--panel2);box-shadow:var(--shadow);backdrop-filter:blur(20px);font-size:12px;transition:.22s ease}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.error{border-color:rgba(255,126,157,.35)}
+.toast.success{border-color:rgba(93,225,196,.3)}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:1050px){.insight-grid{grid-template-columns:1fr 1fr}.score-card{grid-column:span 2}.hero{min-height:390px}}
+@media(max-width:700px){
+  .app{width:94%;padding-top:12px;padding-bottom:34px}
+  .topbar{position:relative;padding:4px 0 12px}
+  .actions{gap:6px}.icon-btn{width:40px;height:40px}.unit-btn{height:40px}
+  .searchbar{padding:7px;border-radius:17px}.searchbar input{padding:10px 5px;font-size:14px;min-width:120px}.searchbar .secondary,.searchbar .primary{flex:0 0 auto;padding:10px 11px}
+  .searchbar .secondary{font-size:0}.searchbar .secondary:after{content:'◎';font-size:18px}
+  .searchbar .primary{font-size:12px}
+  .quick-links{margin-bottom:12px}
+  .context-row{align-items:flex-start;flex-direction:column;margin-bottom:12px}
+  .context-actions{width:100%}
+  .layout{margin-top:10px!important}
+  .hero{min-height:400px;padding:22px}.hero-top{align-items:flex-start}.hero .location{font-size:24px}.hero .status-pill{font-size:9px;padding:7px 9px}
+  .current{gap:12px;margin:16px 0}.weather-emoji{font-size:62px;min-width:64px}.temp{font-size:64px;letter-spacing:-4px}.temp sup{font-size:22px;margin-left:4px}.condition{font-size:14px}.feels{font-size:11px}
+  .hero-bottom{align-items:stretch;gap:14px}.advice{max-width:none}.hero-buttons{justify-content:flex-start}.hero-buttons .secondary{width:100%}
+  .side{gap:9px}.stat{min-height:122px;padding:14px}.stat-value{font-size:20px}.stat-sub{font-size:10px}.progress{margin-top:10px}
+  .section-title{margin-top:28px}.section-title h2{font-size:16px}
+  .insight-grid{grid-template-columns:1fr 1fr;gap:9px}.score-card{grid-column:span 2}.score-card{grid-template-columns:auto 1fr;gap:13px;padding:16px}.score-ring{width:82px;height:82px}.score-number{font-size:25px}.score-copy h3{font-size:15px}.score-copy p{font-size:11px}.score-breakdown{display:none}.insight{min-height:122px;padding:15px}.insight .big{font-size:18px}
+  .compare-card{padding:14px;min-height:135px}.compare-col{padding:4px 5px}.compare-icon{font-size:28px;margin:9px 0}.compare-temp{font-size:22px}
+  .sun-card{padding:15px}.sun-track{height:100px}.sun-arc{height:86px}.sun{top:51px}.sun-label{font-size:10px}
+  .rain-track{overflow:hidden}.rain-col{min-width:0}.rain-col span{font-size:8px}
+  .chart-card{height:290px;padding:13px}.chart-wrap{height:245px}
+  .forecast{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:9px;padding-bottom:6px}.forecast .day{flex:0 0 112px;scroll-snap-align:start}
+  .map-card{min-height:360px}.map-card #map{height:360px}.map-overlay{top:10px;left:10px;right:10px;width:max-content;max-width:calc(100% - 20px)}
+  .loading{left:16px;right:16px;bottom:16px}.loader-box{justify-content:center}
+  .toast{bottom:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}.weather-emoji:hover,.day:hover{transform:none}}
+
 </style>
 </head>
 <body>
@@ -234,8 +345,10 @@ footer{padding:28px 3px 0;color:var(--muted);font-size:10px;text-align:center}
 <div class="weather-particles" id="particles"></div>
 <div class="atmos-scene" id="atmosScene" aria-hidden="true"><div class="scene-orb"></div><div class="scene-glow"></div><div class="scene-moon"></div></div>
 <div class="loading" id="loading">
-  <div class="loader-box"><div class="spinner"></div><p>Reading the atmosphere…</p></div>
+  <div class="loader-box" role="status" aria-live="polite"><div class="spinner"></div><p id="loadingText">Reading the atmosphere…</p></div>
 </div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <main class="app">
   <header class="topbar">
@@ -249,17 +362,35 @@ footer{padding:28px 3px 0;color:var(--muted);font-size:10px;text-align:center}
     </div>
   </header>
 
-  <form class="searchbar" id="searchForm">
-    <span>⌕</span>
-    <input id="searchInput" placeholder="Search city, town or country…" autocomplete="off">
-    <button type="button" class="secondary" id="locationBtn">◎ My location</button>
-    <button class="primary" type="submit">Search</button>
-  </form>
+  <div class="search-wrap">
+    <form class="searchbar" id="searchForm" role="search">
+      <span aria-hidden="true">⌕</span>
+      <label class="visually-hidden" for="searchInput">Search for a city, town or country</label>
+      <input id="searchInput" placeholder="Search city, town or country…" autocomplete="off" aria-autocomplete="list" aria-controls="searchResults" aria-expanded="false">
+      <button type="button" class="secondary" id="locationBtn" aria-label="Use my current location">◎ My location</button>
+      <button class="primary" type="submit">Search</button>
+    </form>
+    <div class="search-results" id="searchResults" role="listbox" aria-label="Location suggestions"></div>
+  </div>
 
-  <div class="history" id="history"></div>
-  <div class="favorites" id="favorites" style="margin-top:10px"></div>
+  <div class="quick-links" aria-label="Page sections">
+    <button class="quick-link" data-target="now">Now</button>
+    <button class="quick-link" data-target="intelligence">Insights</button>
+    <button class="quick-link" data-target="hourly">Hourly</button>
+    <button class="quick-link" data-target="forecastSection">5-day</button>
+    <button class="quick-link" data-target="details">Details</button>
+    <button class="quick-link" data-target="mapSection">Map</button>
+  </div>
 
-  <section class="layout" style="margin-top:18px">
+  <div class="context-row">
+    <div class="context-label" id="contextLabel">Recent locations</div>
+    <div class="context-actions">
+      <div class="history" id="history"></div>
+      <div class="favorites" id="favorites"></div>
+    </div>
+  </div>
+
+  <section class="layout" id="now" style="margin-top:18px">
     <article class="card hero">
       <div class="hero-top">
         <div>
@@ -281,7 +412,7 @@ footer{padding:28px 3px 0;color:var(--muted);font-size:10px;text-align:center}
       <div class="hero-bottom">
         <div class="advice" id="advice">Checking today's conditions…</div>
         <div class="hero-buttons">
-          <button class="secondary" id="favoriteBtn">☆ Save</button>
+          <button class="secondary" id="favoriteBtn" aria-pressed="false">☆ Save</button>
         </div>
       </div>
     </article>
@@ -322,9 +453,12 @@ footer{padding:28px 3px 0;color:var(--muted);font-size:10px;text-align:center}
   </section>
 
 
-  <div class="section-title"><h2>Today's intelligence</h2><span>Atmos calculated insights</span></div>
+  <div class="section-title" id="intelligence"><h2>Today's intelligence</h2><span>Atmos calculated insights</span></div>
   <section class="insight-grid">
-    <article class="card score-card"><div class="score-ring"><div class="score-number" id="score">—</div></div><div class="score-copy"><div class="eyebrow">Atmos score</div><h3 id="scoreTitle">Outdoor conditions</h3><p id="scoreText">Evaluating the forecast…</p></div></article>
+    <article class="card score-card">
+      <div class="score-ring" aria-label="Atmos outdoor score"><div class="score-number" id="score">—</div></div>
+      <div class="score-copy"><div class="eyebrow">Atmos score</div><h3 id="scoreTitle">Outdoor conditions</h3><p id="scoreText">Evaluating the forecast…</p><div class="score-breakdown" id="scoreBreakdown"></div></div>
+    </article>
     <article class="card insight"><div class="eyebrow">Best time today</div><div class="big" id="bestTime">—</div><div class="stat-sub" id="bestReason">Finding a good window.</div></article>
     <article class="card insight"><div class="eyebrow">Daylight</div><div class="big" id="daylight">—</div><div class="stat-sub" id="sunTimes">—</div></article>
   </section>
@@ -344,15 +478,15 @@ footer{padding:28px 3px 0;color:var(--muted);font-size:10px;text-align:center}
   <article class="card sun-card"><div class="sun-track"><div class="sun-arc"></div><div class="sun" id="sunDot"></div></div><div class="sun-label"><span>🌅 <b id="sunrise">—</b></span><span>☀️ Daylight</span><span>🌇 <b id="sunset">—</b></span></div></article>
   <div class="section-title"><h2>Rain timeline</h2><span>Next 12 hours</span></div>
   <article class="card" style="padding:20px"><div class="rain-track" id="rainTimeline"></div></article>
-  <div class="section-title"><h2>24-hour temperature</h2><span>Next hours</span></div>
-  <article class="card chart-card"><div class="chart-wrap"><canvas id="tempChart"></canvas></div></article>
+  <div class="section-title" id="hourly"><h2>24-hour temperature</h2><span>Next hours</span></div>
+  <article class="card chart-card"><div class="chart-wrap"><canvas id="tempChart" aria-label="24-hour temperature chart"></canvas></div></article>
 
-  <div class="section-title"><h2>5-day outlook</h2><span>Rain probability included</span></div>
+  <div class="section-title" id="forecastSection"><h2>5-day outlook</h2><span>Rain probability included</span></div>
   <div class="forecast" id="forecast"></div>
 
-  <section class="bottom-grid">
-    <article class="card map-card">
-      <div id="map"></div>
+  <section class="bottom-grid" id="details">
+    <article class="card map-card" id="mapSection">
+      <div id="map" aria-label="Interactive weather map"></div>
       <div class="map-overlay">Click anywhere on the map to check weather</div>
     </article>
 
@@ -425,7 +559,11 @@ function direction(deg){
 function fmtTime(iso){
   return new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:state.data?.timezone}).format(new Date(iso));
 }
-function showLoading(x){$("loading").classList.toggle("show",x)}
+function showLoading(x,message="Reading the atmosphere…"){$("loadingText").textContent=message;$("loading").classList.toggle("show",x)}
+let toastTimer;
+function showToast(message,type="error"){const t=$("toast");t.textContent=message;t.className=`toast show ${type}`;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),3600)}
+function closeSearch(){const box=$("searchResults");box.classList.remove("show");$("searchInput").setAttribute("aria-expanded","false")}
+function escapeHtml(v){return String(v).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c]))}
 
 async function geocode(q){
   const url=`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`;
@@ -433,6 +571,18 @@ async function geocode(q){
   const j=await r.json(); if(!j.results?.length) throw new Error("Location not found");
   const x=j.results[0];
   return {name:x.name,country:x.country||"",latitude:x.latitude,longitude:x.longitude};
+}
+async function suggestPlaces(q){
+  if(q.trim().length<2){closeSearch();return}
+  try{
+    const url=`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`;
+    const r=await fetch(url); if(!r.ok) return; const j=await r.json(); const results=j.results||[];
+    const box=$("searchResults");
+    if(!results.length){box.innerHTML='<div class="search-meta">No matching locations</div>';box.classList.add("show");$("searchInput").setAttribute("aria-expanded","true");return}
+    box.innerHTML='<div class="search-meta">Locations</div>'+results.map((x,i)=>`<button type="button" class="search-result" role="option" data-index="${i}"><span class="pin">⌖</span><span><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml([x.admin1,x.country].filter(Boolean).join(", "))}</small></span></button>`).join("");
+    box.classList.add("show");$("searchInput").setAttribute("aria-expanded","true");
+    box.querySelectorAll(".search-result").forEach(btn=>btn.addEventListener("click",()=>{const x=results[Number(btn.dataset.index)];$("searchInput").value=x.name;closeSearch();loadPlace({name:x.name,country:x.country||"",latitude:x.latitude,longitude:x.longitude});}));
+  }catch(_){}
 }
 
 async function weather(lat,lon){
@@ -465,10 +615,11 @@ async function loadPlace(place, save=true){
     try{state.air=await airQuality(place.latitude,place.longitude)}catch(e){state.air=null}
     if(save) addHistory(place);
     render();
+    if(save) showToast(`Weather updated for ${place.name}.`,"success");
     map.setView([place.latitude,place.longitude],10);
     if(state.marker) state.marker.setLatLng([place.latitude,place.longitude]);
     else state.marker=L.marker([place.latitude,place.longitude]).addTo(map);
-  }catch(e){alert(e.message)}
+  }catch(e){showToast(e.message||"Could not load weather. Try again.","error")}
   finally{showLoading(false)}
 }
 
@@ -479,6 +630,7 @@ function renderIntelligence(d){
  const rain=h.precipitation_probability.slice(idx,idx+12), temps=h.temperature_2m.slice(idx,idx+12), uvs=h.uv_index.slice(idx,idx+12);
  let score=100; if(c.temperature_2m>32)score-=18; else if(c.temperature_2m>29)score-=8; if(c.temperature_2m<18)score-=12; score-=Math.min(30,(rain[0]||0)*.35); score-=Math.min(15,Math.max(0,(uvs[0]||0)-5)*2.5); score-=Math.min(12,c.wind_speed_10m/5); if(c.visibility<5000)score-=10; score=Math.max(0,Math.min(100,Math.round(score)));
  $("score").textContent=score; $("scoreTitle").textContent=score>=85?"Excellent outdoor conditions":score>=70?"Good outdoor conditions":score>=50?"Mixed conditions":"Plan around the weather"; $("scoreText").textContent=score>=85?"A strong window for outdoor plans.":score>=70?"Mostly favorable conditions with minor limits.":score>=50?"Outdoor plans are possible; check rain and heat.":"Conditions may be uncomfortable for long outdoor plans.";
+ const chips=[]; if(c.temperature_2m>32)chips.push("Heat impact"); else if(c.temperature_2m<18)chips.push("Cool impact"); if((rain[0]||0)>=50)chips.push("Rain impact"); if((uvs[0]||0)>=6)chips.push("UV impact"); if(c.wind_speed_10m>=25)chips.push("Wind impact"); if(c.visibility<5000)chips.push("Visibility impact"); $("scoreBreakdown").innerHTML=(chips.length?chips:["Temperature","Rain","UV","Wind"]).map(x=>`<span class="score-chip">${x}</span>`).join("");
  let best=0,bv=Infinity; temps.forEach((t,i)=>{let v=Math.abs(t-26)+(rain[i]||0)*.18+(uvs[i]||0)*.5;if(v<bv){bv=v;best=i}}); $("bestTime").textContent=h.time[idx+best]?fmtTime(h.time[idx+best]):"—"; $("bestReason").textContent="Lowest combined heat, rain, UV and wind impact.";
  const rise=new Date(dy.sunrise[0]),set=new Date(dy.sunset[0]),mins=Math.max(0,Math.round((set-rise)/60000)); $("daylight").textContent=`${Math.floor(mins/60)}h ${mins%60}m`; $("sunrise").textContent=new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:d.timezone}).format(rise); $("sunset").textContent=new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:d.timezone}).format(set); $("sunTimes").textContent=`Sunrise ${$("sunrise").textContent} · Sunset ${$("sunset").textContent}`; let pos=Math.min(1,Math.max(0,(Date.now()-rise)/(set-rise))); $("sunDot").style.left=(7+pos*86)+"%";
  $("rainTimeline").innerHTML=rain.map((v,i)=>`<div class="rain-col"><div class="rain-bar" style="--rain:${Math.round(v)}"></div><span>${Math.round(v)}%</span><span>${new Date(h.time[idx+i]).toLocaleTimeString([], {hour:"numeric"})}</span></div>`).join("");
@@ -567,7 +719,7 @@ function renderChart(h){
     data:{labels:times.map(t=>new Date(t).toLocaleTimeString([], {hour:"numeric"})),
       datasets:[{data:values,borderWidth:3,pointRadius:2,pointHoverRadius:5,tension:.42,fill:true,
         backgroundColor:"rgba(139,124,255,.10)",borderColor:"#8b7cff"}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{label:ctx=>` ${ctx.parsed.y}°`,title:items=>items[0]?.label||""}}},
       scales:{
         x:{grid:{display:false},ticks:{color:getComputedStyle(document.body).getPropertyValue("--muted"),maxTicksLimit:8}},
         y:{grid:{color:"rgba(255,255,255,.06)"},ticks:{color:getComputedStyle(document.body).getPropertyValue("--muted"),callback:v=>v+"°"}}
@@ -621,7 +773,7 @@ function saveFavorite(){
   const exists=arr.some(x=>x.name===state.place.name);
   if(!exists)arr.push(state.place);else arr=arr.filter(x=>x.name!==state.place.name);
   localStorage.setItem("favorites",JSON.stringify(arr));renderFavorites();
-  $("favoriteBtn").textContent=exists?"☆ Save":"★ Saved";
+  $("favoriteBtn").textContent=exists?"☆ Save":"★ Saved";$("favoriteBtn").setAttribute("aria-pressed",String(!exists));
 }
 
 const map=L.map("map",{zoomControl:true}).setView([14.5995,120.9842],10);
@@ -634,35 +786,43 @@ map.on("click",async e=>{
   try{
     const w=await weather(e.latlng.lat,e.latlng.lng);
     let air=null;try{air=await airQuality(e.latlng.lat,e.latlng.lng)}catch(_){}
-    state.place={name:`${e.latlng.lat.toFixed(2)}, ${e.latlng.lng.toFixed(2)}`,country:"Map location",latitude:e.latlng.lat,longitude:e.latlng.lng};
+    state.place={name:"Pinned location",country:`${e.latlng.lat.toFixed(2)}, ${e.latlng.lng.toFixed(2)}`,latitude:e.latlng.lat,longitude:e.latlng.lng};
     state.data=w;state.air=air;render();
     if(state.marker)state.marker.setLatLng(e.latlng);
     else state.marker=L.marker(e.latlng).addTo(map);
-  }catch(e){alert("Could not load weather for this point.")}finally{showLoading(false)}
+  }catch(e){showToast("Could not load weather for this point.","error")}finally{showLoading(false)}
 });
 
+let suggestTimer;
+$("searchInput").addEventListener("input",()=>{clearTimeout(suggestTimer);suggestTimer=setTimeout(()=>suggestPlaces($("searchInput").value),260)});
+$("searchInput").addEventListener("keydown",e=>{if(e.key==="Escape")closeSearch();});
+document.addEventListener("click",e=>{if(!e.target.closest(".search-wrap"))closeSearch();});
 $("searchForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const q=$("searchInput").value.trim();if(!q)return;
-  showLoading(true);
-  try{await loadPlace(await geocode(q))}catch(err){alert(err.message);showLoading(false)}
+  closeSearch(); showLoading(true,"Finding weather…");
+  try{await loadPlace(await geocode(q))}catch(err){showToast(err.message||"Location not found.","error");showLoading(false)}
 });
 $("locationBtn").onclick=()=>{
-  if(!navigator.geolocation){alert("Geolocation is not supported by this browser.");return}
-  showLoading(true);
+  if(!navigator.geolocation){showToast("Geolocation is not supported by this browser.","error");return}
+  showLoading(true,"Getting your location…");
   navigator.geolocation.getCurrentPosition(
     p=>loadPlace({name:"My Location",country:"",latitude:p.coords.latitude,longitude:p.coords.longitude},false),
-    ()=>{showLoading(false);alert("Location permission was not available. You can search for a city instead.");}
+    ()=>{showLoading(false);showToast("Location permission was not available. Search for a city instead.","error");}
   );
 };
 $("unitBtn").onclick=()=>{state.unit=state.unit==="C"?"F":"C";localStorage.setItem("unit",state.unit);render()};
 $("themeBtn").onclick=()=>{
   state.theme=state.theme==="dark"?"light":"dark";localStorage.setItem("theme",state.theme);
-  document.body.classList.toggle("light",state.theme==="light");render();
+  document.body.classList.toggle("light",state.theme==="light");
+  $("themeBtn").setAttribute("aria-label",state.theme==="dark"?"Switch to light theme":"Switch to dark theme");
+  render();
 };
 $("favoriteBtn").onclick=saveFavorite;
+document.querySelectorAll(".quick-link").forEach(btn=>btn.onclick=()=>document.getElementById(btn.dataset.target)?.scrollIntoView({behavior:"smooth",block:"start"}));
 
 document.body.classList.toggle("light",state.theme==="light");
+$("themeBtn").setAttribute("aria-label",state.theme==="dark"?"Switch to light theme":"Switch to dark theme");
 renderHistory();renderFavorites();
 loadPlace(state.place,false);
 </script>
