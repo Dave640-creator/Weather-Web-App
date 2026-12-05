@@ -333,6 +333,57 @@ body:not(.light) .leaflet-tile-pane{filter:brightness(.8) contrast(1.05) saturat
 
 footer{padding:36px 3px 0;color:var(--muted);font-size:12px;text-align:center}
 
+/* ---------- v2 extras ---------- */
+.card{position:relative}
+.card:not(.hero):not(.map-card)::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.10),transparent 62%)}
+body.light .card:not(.hero):not(.map-card)::after{background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%),rgba(20,121,214,.09),transparent 62%)}
+@media(hover:hover){.card:not(.hero):not(.map-card):hover::after{opacity:1}}
+
+.hero>.hero-fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.hero-fx .drop{top:-60px;animation-name:heroRain}
+.hero-fx .flake{animation-name:heroSnow}
+.hero-fx .cloud{background:rgba(255,255,255,.14);animation-name:heroCloud}
+body.light .hero-fx .cloud{background:rgba(255,255,255,.14)}
+@keyframes heroRain{to{transform:translate3d(-40px,600px,0)}}
+@keyframes heroSnow{to{transform:translate3d(30px,600px,0)}}
+@keyframes heroCloud{from{transform:translateX(-300px)}to{transform:translateX(1200px)}}
+.weather-emoji{translate:calc(var(--px,0) * 16px) calc(var(--py,0) * 12px);transition:translate .35s ease-out}
+.greet{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin-bottom:8px}
+
+.hourly-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 12px;margin-bottom:6px;scrollbar-width:thin;scrollbar-color:var(--grid) transparent}
+.hour{flex:0 0 86px;scroll-snap-align:start;text-align:center;padding:14px 8px 12px;border-radius:18px;border:1px solid var(--border);background:var(--card);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;gap:6px;animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i) * 45ms);transition:transform .25s,border-color .25s}
+.hour:hover{transform:translateY(-4px);border-color:var(--accent)}
+.hour.now{background:linear-gradient(180deg,var(--accent-strong),color-mix(in srgb,var(--accent-strong) 70%,#000));border-color:transparent;color:#fff;box-shadow:0 12px 28px rgba(31,127,224,.35)}
+.hour .h-t{font-size:12px;font-weight:600;color:var(--muted)}
+.hour.now .h-t{color:rgba(255,255,255,.85)}
+.hour .h-i{width:40px}
+.hour .h-i svg{width:100%;height:auto;display:block}
+.hour b{font:700 18px var(--font-display)}
+.hour .h-r{font-size:11px;font-weight:600;color:var(--accent);min-height:15px}
+.hour.now .h-r{color:#cfeaff}
+
+.wind-arrow{width:14px;height:14px;vertical-align:-2px;margin-right:5px;color:var(--accent);transition:transform 1.2s cubic-bezier(.3,1.4,.5,1)}
+
+.aqi-scale{position:relative;height:8px;border-radius:8px;margin:2px 0 6px;background:linear-gradient(90deg,#4cd08a 0%,#e9d24a 25%,#ff9f43 45%,#ff6b6b 65%,#a35bd6 100%)}
+.aqi-scale i{position:absolute;top:50%;left:0;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.35);transform:translate(-50%,-50%);transition:left 1.4s cubic-bezier(.2,.8,.2,1) .2s}
+
+.rain-wrap{width:100%;display:flex;flex-direction:column;gap:10px}
+.rain-note{font-size:14px;color:var(--muted)}
+.rain-note b{color:var(--text);font-weight:700}
+.rain-wrap .rain-track{flex:1}
+
+.section-title h2:after{content:"";display:block;height:3px;width:0;margin-top:7px;border-radius:3px;background:linear-gradient(90deg,var(--accent),transparent);transition:width .9s cubic-bezier(.2,.8,.2,1) .35s}
+.section-title.in h2:after,.info-card .section-title h2:after{width:46px}
+.info-card .section-title h2:after{display:none}
+
+.to-top{position:fixed;left:22px;bottom:22px;z-index:1400;width:46px;height:46px;border-radius:50%;border:1px solid var(--border);background:var(--panel2);box-shadow:var(--shadow);display:grid;place-items:center;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .3s,transform .3s,border-color .2s}
+.to-top.show{opacity:1;transform:none;pointer-events:auto}
+.to-top:hover{border-color:var(--accent);transform:translateY(-3px)}
+.to-top svg{width:20px;height:20px}
+
+.skel .temp>span,.skel .stat-value>span,.skel .insight .big,.skel .compare-temp,.skel .aqi,.skel .score-number{color:transparent!important;background:linear-gradient(90deg,var(--grid) 25%,var(--card-hover) 50%,var(--grid) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite;border-radius:10px;display:inline-block;min-width:2.2ch}
+@keyframes shimmer{to{background-position:-200% 0}}
+
 /* ---------- Animated weather icons ---------- */
 svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 .wx-rays{animation:spin 28s linear infinite}
@@ -400,6 +451,8 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
   .sun-track,.rain-track{height:120px}
   .rain-track{gap:4px}
   .rain-col:nth-child(even) .hr{visibility:hidden}
+  .hour{flex-basis:76px}
+  .to-top{left:16px;bottom:16px}
   .rain-col .hr{font-size:9px}
   .rain-col .pct{font-size:10px}
   .chart-card{height:300px;padding:16px 12px 8px}
@@ -419,7 +472,7 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 }
 </style>
 </head>
-<body>
+<body class="skel">
 
 <!-- shared gradients for animated icons -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -486,8 +539,10 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 
   <section class="layout" id="now">
     <article class="card hero">
+      <div class="hero-fx" id="heroFx" aria-hidden="true"></div>
       <div class="hero-top">
         <div>
+          <div class="greet" id="greet"></div>
           <div class="location" id="city">Manila, Philippines</div>
           <div class="datetime" id="localTime">—</div>
         </div>
@@ -600,11 +655,12 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
     </div>
     <div>
       <div class="section-title reveal"><h2>Rain timeline</h2><span>Next 12 hours</span></div>
-      <article class="card rain-card reveal" style="--d:2"><div class="rain-track" id="rainTimeline"></div></article>
+      <article class="card rain-card reveal" style="--d:2"><div class="rain-wrap"><div class="rain-note" id="rainNote">—</div><div class="rain-track" id="rainTimeline"></div></div></article>
     </div>
   </div>
 
   <div class="section-title reveal" id="hourly"><h2>24-hour temperature</h2><span>Next hours</span></div>
+  <div class="hourly-strip" id="hourlyStrip" aria-label="Hourly forecast"></div>
   <article class="card chart-card reveal"><div class="chart-wrap"><canvas id="tempChart" aria-label="24-hour temperature chart"></canvas></div></article>
 
   <div class="section-title reveal" id="forecastSection"><h2>5-day outlook</h2><span>Rain probability included</span></div>
@@ -622,6 +678,7 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
         <div><div class="stat-label">US AQI</div><div class="aqi" id="aqi">—</div></div>
         <div style="text-align:right"><b id="aqiText">Loading…</b><div class="stat-sub">Current estimate</div></div>
       </div>
+      <div class="aqi-scale" aria-hidden="true"><i id="aqiMark"></i></div>
       <div class="air">
         <div><div class="stat-label">PM2.5</div><div class="stat-value" id="pm25">—</div></div>
         <div class="stat-sub">μg/m³</div>
@@ -636,6 +693,8 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
       </div>
     </article>
   </section>
+
+  <button class="to-top" id="toTop" aria-label="Back to top"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 
   <footer>
     Weather data by Open-Meteo · Air quality by CAMS · Map data © OpenStreetMap contributors
@@ -719,6 +778,7 @@ function direction(deg){
 function fmtTime(iso){
   return new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:state.data?.timezone}).format(new Date(iso));
 }
+function nowIdx(d){const h=d.hourly,ct=d.current&&d.current.time?d.current.time.slice(0,13):new Date().toISOString().slice(0,13);return Math.max(0,h.time.findIndex(t=>t>=ct))}
 function showLoading(x,message="Reading the atmosphere…"){$("loadingText").textContent=message;$("loading").classList.toggle("show",x)}
 let toastTimer;
 function showToast(message,type="error"){const t=$("toast");t.textContent=message;t.className=`toast show ${type}`;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),3600)}
@@ -796,7 +856,7 @@ async function loadPlace(place, save=true){
     if(state.marker) state.marker.setLatLng([place.latitude,place.longitude]);
     else state.marker=L.marker([place.latitude,place.longitude]).addTo(map);
   }catch(e){showToast(e.message||"Could not load weather. Try again.","error")}
-  finally{showLoading(false)}
+  finally{showLoading(false);document.body.classList.remove("skel")}
 }
 
 /* sun arc animation */
@@ -816,7 +876,7 @@ function animateSun(target,isSet){
 
 function renderIntelligence(d){
  const c=d.current,h=d.hourly,dy=d.daily,now=new Date();
- const idx=Math.max(0,h.time.findIndex(t=>new Date(t)>=now));
+ const idx=nowIdx(d);
  const rain=h.precipitation_probability.slice(idx,idx+12), temps=h.temperature_2m.slice(idx,idx+12), uvs=h.uv_index.slice(idx,idx+12);
  let score=100; if(c.temperature_2m>32)score-=18; else if(c.temperature_2m>29)score-=8; if(c.temperature_2m<18)score-=12; score-=Math.min(30,(rain[0]||0)*.35); score-=Math.min(15,Math.max(0,(uvs[0]||0)-5)*2.5); score-=Math.min(12,c.wind_speed_10m/5); if(c.visibility<5000)score-=10; score=Math.max(0,Math.min(100,Math.round(score)));
  tween($("score"),score);
@@ -826,7 +886,9 @@ function renderIntelligence(d){
  const chips=[]; if(c.temperature_2m>32)chips.push("Heat impact"); else if(c.temperature_2m<18)chips.push("Cool impact"); if((rain[0]||0)>=50)chips.push("Rain impact"); if((uvs[0]||0)>=6)chips.push("UV impact"); if(c.wind_speed_10m>=25)chips.push("Wind impact"); if(c.visibility<5000)chips.push("Visibility impact"); $("scoreBreakdown").innerHTML=(chips.length?chips:["Temperature","Rain","UV","Wind"]).map(x=>`<span class="score-chip">${x}</span>`).join("");
  let best=0,bv=Infinity; temps.forEach((t,i)=>{let v=Math.abs(t-26)+(rain[i]||0)*.18+(uvs[i]||0)*.5;if(v<bv){bv=v;best=i}}); $("bestTime").textContent=h.time[idx+best]?fmtTime(h.time[idx+best]):"—"; $("bestReason").textContent="Lowest combined heat, rain, UV and wind impact.";
  const rise=new Date(dy.sunrise[0]),set=new Date(dy.sunset[0]),mins=Math.max(0,Math.round((set-rise)/60000)); $("daylight").textContent=`${Math.floor(mins/60)}h ${mins%60}m`; $("sunrise").textContent=new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:d.timezone}).format(rise); $("sunset").textContent=new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:d.timezone}).format(set); $("sunTimes").textContent=`Sunrise ${$("sunrise").textContent} · Sunset ${$("sunset").textContent}`;
- const rawPos=(Date.now()-rise)/(set-rise); animateSun(Math.min(1,Math.max(0,rawPos)),rawPos<0||rawPos>1);
+ const rawPos=(new Date(d.current.time)-rise)/(set-rise); animateSun(Math.min(1,Math.max(0,rawPos)),rawPos<0||rawPos>1);
+ const peak=Math.max(...rain,0),pi=rain.indexOf(peak);
+ $("rainNote").innerHTML=peak<8?"<b>Dry spell</b> — no meaningful rain expected in the next 12 hours.":`Peak chance <b>${Math.round(peak)}%</b> around <b>${new Date(h.time[idx+pi]).toLocaleTimeString([], {hour:"numeric"})}</b>.`;
  $("rainTimeline").innerHTML=rain.map((v,i)=>{const r=Math.round(v);return `<div class="rain-col" style="--i:${i}"><span class="pct">${r}%</span><div class="rain-bar${r<8?" low":""}" style="height:${Math.max(6,r*0.78)}px;--i:${i}"></div><span class="hr">${new Date(h.time[idx+i]).toLocaleTimeString([], {hour:"numeric"})}</span></div>`}).join("");
 }
 
@@ -839,7 +901,7 @@ function setScene(code,isDay){
  document.body.dataset.sky=sky;
 }
 function renderTrends(d){
- const h=d.hourly,now=new Date(),idx=Math.max(0,h.time.findIndex(t=>new Date(t)>=now));
+ const h=d.hourly,idx=nowIdx(d);
  const t0=h.temperature_2m[idx]??d.current.temperature_2m,t3=h.temperature_2m[Math.min(idx+3,h.temperature_2m.length-1)]??t0;
  const r0=h.precipitation_probability[idx]??0,r3=h.precipitation_probability[Math.min(idx+3,h.precipitation_probability.length-1)]??r0;
  const tempUp=t3-t0; document.getElementById("trendTemp").textContent=(Math.abs(tempUp)<1?"→ Stable":tempUp>0?"↗ Rising":"↘ Falling"); document.getElementById("trendTemp").className="big "+(Math.abs(tempUp)<1?"trend-stable":tempUp>0?"trend-up":"trend-down"); document.getElementById("trendTempText").textContent=`${Math.abs(Math.round(tempUp))}° change over the next few hours`;
@@ -861,10 +923,11 @@ function render(animate=true){
   $("hiLo").innerHTML=`<span>High ${temp(dy.temperature_2m_max[0])}°</span><span>Low ${temp(dy.temperature_2m_min[0])}°</span>`;
   tween($("humidity"),c.relative_humidity_2m);
   $("wind").textContent=wind(c.wind_speed_10m);
-  $("windDir").textContent=`${direction(c.wind_direction_10m)} · ${Math.round(c.wind_direction_10m)}°`;
+  $("windDir").innerHTML=`<svg class="ic wind-arrow" viewBox="0 0 24 24" style="transform:rotate(${Math.round(c.wind_direction_10m)+180}deg)"><path d="M12 4v16M6 10l6-6 6 6"/></svg>${direction(c.wind_direction_10m)} · ${Math.round(c.wind_direction_10m)}°`;
+  const hr=parseInt(c.time.slice(11,13),10); $("greet").textContent=hr<5?"Good night":hr<12?"Good morning":hr<18?"Good afternoon":"Good evening";
   tween($("pressure"),c.pressure_msl);
   tween($("visibility"),c.visibility/1000,1);
-  const idx=Math.max(0,h.time.findIndex(t=>t>=new Date().toISOString().slice(0,13)));
+  const idx=nowIdx(d);
   const rain=h.precipitation_probability[idx>=0?idx:0] ?? dy.precipitation_probability_max[0] ?? 0;
   const uv=h.uv_index[idx>=0?idx:0] ?? dy.uv_index_max[0] ?? 0;
   tween($("rainChance"),rain);
@@ -879,9 +942,12 @@ function render(animate=true){
   renderIntelligence(d);
   renderTrends(d);
   setScene(c.weather_code,isDay);
-  renderChart(h);
+  renderHourly(d,idx);
+  renderChart(h,idx);
   renderAir();
   renderParticles(c.weather_code,isDay);
+  renderHeroFx(c.weather_code,isDay);
+  document.body.classList.remove("skel");
   syncFavoriteBtn();
   $("unitBtn").textContent=state.unit==="C"?"°C":"°F";
   if(animate){const hero=document.querySelector(".hero");hero.classList.remove("refresh");void hero.offsetWidth;hero.classList.add("refresh")}
@@ -910,8 +976,15 @@ function renderForecast(dy){
   }).join("");
 }
 
-function renderChart(h){
-  const start=Math.max(0,h.time.findIndex(t=>t>=new Date().toISOString().slice(0,13)));
+function renderHourly(d,idx){
+  const h=d.hourly,dy=d.daily;
+  $("hourlyStrip").innerHTML=h.time.slice(idx,idx+24).map((t,i)=>{
+    const k=idx+i,di=dy.time.indexOf(t.slice(0,10)),day=di>=0?(t>=dy.sunrise[di]&&t<dy.sunset[di]):true;
+    const w=weatherMap[h.weather_code[k]]||["overcast",""];
+    const r=Math.round(h.precipitation_probability[k]||0);
+    return `<div class="hour${i===0?" now":""}" style="--i:${Math.min(i,10)}"><span class="h-t">${i===0?"Now":new Date(t).toLocaleTimeString([], {hour:"numeric"})}</span><div class="h-i">${wxIcon(w[0],day?1:0)}</div><b>${temp(h.temperature_2m[k])}°</b><span class="h-r">${r>0?r+"%":"&nbsp;"}</span></div>`}).join("");
+}
+function renderChart(h,start){
   const times=h.time.slice(start,start+24);
   const values=h.temperature_2m.slice(start,start+24).map(temp);
   const cs=getComputedStyle(document.body);
@@ -938,6 +1011,7 @@ function renderAir(){
   if(!a){$("aqi").textContent="—";$("aqiText").textContent="Unavailable";return}
   const [v,label,cls]=aqiLabel(a.us_aqi);
   tween($("aqi"),v);
+  $("aqiMark").style.left=Math.min(100,(Number(v)||0)/300*100)+"%";
   $("aqi").className="aqi "+cls;
   $("aqiText").textContent=label;
   $("aqiText").className=cls;
@@ -963,6 +1037,17 @@ function renderParticles(code,isDay){
   }
 }
 
+function renderHeroFx(code,isDay){
+  const p=$("heroFx");p.innerHTML="";
+  const rainy=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95, snowy=(code>=71&&code<=77)||code===85||code===86;
+  const add=(cls,css)=>{const x=document.createElement("i");x.className=cls;x.style.cssText=css;p.appendChild(x)};
+  if(rainy)for(let i=0;i<30;i++)add("drop",`left:${Math.random()*105}%;height:${22+Math.random()*24}px;opacity:${.25+Math.random()*.45};animation-duration:${.7+Math.random()*.5}s;animation-delay:${-Math.random()*1.5}s`);
+  else if(snowy)for(let i=0;i<26;i++){const s=3+Math.random()*4;add("flake",`left:${Math.random()*100}%;width:${s}px;height:${s}px;opacity:${.5+Math.random()*.5};animation-duration:${5+Math.random()*5}s;animation-delay:${-Math.random()*8}s`)}
+  else{
+    if(!isDay&&code<=3)for(let i=0;i<36;i++){const s=1+Math.random()*2;add("star",`left:${Math.random()*100}%;top:${Math.random()*80}%;width:${s}px;height:${s}px;animation-duration:${2+Math.random()*3}s;animation-delay:${-Math.random()*4}s`)}
+    if(code>=1&&code<=48)for(let i=0;i<2;i++)add("cloud",`top:${55+i*22}%;animation-duration:${50+i*20}s;animation-delay:${-i*25}s`);
+  }
+}
 function addHistory(place){
   let arr=JSON.parse(localStorage.getItem("history")||"[]");
   arr=[place,...arr.filter(x=>x.name.toLowerCase()!==place.name.toLowerCase())].slice(0,6);
@@ -1056,6 +1141,16 @@ function spy(){
   document.querySelectorAll(".quick-link").forEach(b=>b.classList.toggle("active",b.dataset.target===active));
 }
 window.addEventListener("scroll",()=>{if(!spyTick){spyTick=true;requestAnimationFrame(spy)}},{passive:true});
+
+/* pointer effects */
+const heroEl=document.querySelector(".hero");
+if(!reduceMotion){
+  heroEl.addEventListener("pointermove",e=>{const r=heroEl.getBoundingClientRect();heroEl.style.setProperty("--px",((e.clientX-r.left)/r.width-.5)*2);heroEl.style.setProperty("--py",((e.clientY-r.top)/r.height-.5)*2)});
+  heroEl.addEventListener("pointerleave",()=>{heroEl.style.setProperty("--px",0);heroEl.style.setProperty("--py",0)});
+}
+document.addEventListener("pointermove",e=>{const c=e.target.closest&&e.target.closest(".card");if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty("--mx",(e.clientX-r.left)+"px");c.style.setProperty("--my",(e.clientY-r.top)+"px")},{passive:true});
+$("toTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+window.addEventListener("scroll",()=>$("toTop").classList.toggle("show",window.scrollY>700),{passive:true});
 
 document.body.classList.toggle("light",state.theme==="light");
 $("themeBtn").setAttribute("aria-label",state.theme==="dark"?"Switch to light theme":"Switch to dark theme");
