@@ -309,9 +309,10 @@ body.light .icon-btn .i-moon{display:block}
 .map-card{position:relative;padding:0;isolation:isolate;display:flex;flex-direction:column}
 .map-stage{position:relative;flex:1;min-height:440px}
 #map{position:absolute;inset:0;z-index:0;background:var(--bg)}
-body:not(.light) .base-tiles{filter:brightness(.8) contrast(1.05) saturate(.8)}
+body:not(.light) .base-tiles{filter:brightness(.7) contrast(1.05) saturate(.65)}
 .leaflet-cloud-pane{filter:blur(20px);pointer-events:none}
-.map-layers{position:absolute;z-index:500;top:62px;left:14px;display:flex;gap:6px}
+.leaflet-rain-pane{filter:blur(14px);pointer-events:none}
+.map-layers{position:absolute;z-index:500;top:62px;left:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 80px)}
 .layer-btn{display:inline-flex;align-items:center;min-height:36px;padding:0 15px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);font-size:13px;font-weight:600;box-shadow:var(--shadow);transition:background .2s,color .2s,transform .2s}
 .layer-btn:hover{transform:translateY(-2px)}
 .layer-btn[aria-pressed="true"]{background:var(--accent-strong);color:#fff;border-color:transparent}
@@ -715,6 +716,7 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
       <div class="map-overlay"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>Click anywhere on the map to check weather</div>
       <div class="map-layers" role="group" aria-label="Map layers">
         <button type="button" class="layer-btn" id="layerRadar" aria-pressed="true">Rain radar</button>
+        <button type="button" class="layer-btn" id="layerRain" aria-pressed="false">Rain (model)</button>
         <button type="button" class="layer-btn" id="layerCloud" aria-pressed="false">Clouds</button>
       </div>
       </div>
@@ -728,7 +730,7 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
           <input type="range" id="radarSlider" min="0" max="0" value="0" aria-label="Radar time">
           <div class="radar-time"><b id="radarTime">—</b><small id="radarAgo">Loading radar…</small></div>
         </div>
-        <div class="radar-legend"><span>Light rain</span><i></i><span>Heavy rain</span><em id="radarNote">Radar coverage varies by region · © RainViewer</em></div>
+        <div class="radar-legend"><span>Light rain</span><i></i><span>Heavy rain</span><em id="radarNote"></em></div>
       </div>
     </article>
 
@@ -1140,12 +1142,15 @@ function saveFavorite(){
   setFavBtn(!exists);
 }
 
-const map=L.map("map",{zoomControl:false}).setView([14.5995,120.9842],7);
+const map=L.map("map",{zoomControl:false,scrollWheelZoom:false,maxZoom:10}).setView([14.5995,120.9842],7);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
   maxZoom:19,className:"base-tiles",
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &middot; Radar &copy; <a href="https://www.rainviewer.com">RainViewer</a>'
 }).addTo(map);
 L.control.zoom({position:"topright"}).addTo(map);
+/* scroll only zooms the map after you click it, so the page scrolls normally */
+map.on("click",()=>map.scrollWheelZoom.enable());
+map.on("mouseout",()=>map.scrollWheelZoom.disable());
 map.on("click",async e=>{
   showLoading(true);
   try{
@@ -1159,12 +1164,15 @@ map.on("click",async e=>{
 });
 
 /* ================= Live rain radar ================= */
-const radar={frames:[],pastCount:0,layers:[],idx:0,timer:null,playing:false,ok:false,on:true,host:"",opacity:.78,warm:false};
+const radar={frames:[],pastCount:0,layers:[],idx:0,timer:null,playing:false,ok:false,on:true,host:"",opacity:.85,warm:false,loadedTiles:0,failedTiles:0,failed:false};
 const fmtClock=ts=>new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:state.data?.timezone}).format(new Date(ts*1000));
 function radarLayer(i){
   if(!radar.layers[i]){
     const f=radar.frames[i];
-    radar.layers[i]=L.tileLayer(`${radar.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`,{tileSize:512,zoomOffset:-1,maxNativeZoom:7,maxZoom:19,opacity:0,zIndex:350,className:"radar-tiles"});
+    const lyr=L.tileLayer(`${radar.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`,{tileSize:512,zoomOffset:-1,maxNativeZoom:7,maxZoom:19,opacity:0,zIndex:350,className:"radar-tiles"});
+    lyr.on("tileload",()=>{radar.loadedTiles++});
+    lyr.on("tileerror",()=>{radar.failedTiles++;if(radar.failedTiles===3){radar.failed=true;updateNote()}});
+    radar.layers[i]=lyr;
   }
   return radar.layers[i];
 }
@@ -1195,7 +1203,7 @@ function playRadar(){
   clearTimeout(radar.timer);radar.timer=setTimeout(tickRadar,radar.warm?650:1600);radar.warm=true;
 }
 function setRadarOn(on){
-  radar.on=on;$("layerRadar").setAttribute("aria-pressed",String(on));
+  radar.on=on;$("layerRadar").setAttribute("aria-pressed",String(on));updateNote();
   $("radarControls").classList.toggle("off",!on||!radar.ok);
   if(!on){pauseRadar();radar.layers.forEach(l=>{if(l&&map.hasLayer(l))map.removeLayer(l)})}
   else showRadarFrame(radar.idx);
@@ -1210,42 +1218,56 @@ async function initRadar(){
     $("radarControls").classList.remove("off");
   }catch(_){
     $("radarAgo").textContent="Radar unavailable";$("radarTime").textContent="—";
-    $("radarControls").classList.add("off");$("radarNote").textContent="Radar is unavailable right now — try again later.";
+    $("radarControls").classList.add("off");radar.failed=true;updateNote();$("radarNote").textContent="Radar is unavailable right now — try Rain (model) instead.";
   }
 }
 $("radarPlay").onclick=()=>radar.playing?pauseRadar():playRadar();
 $("radarSlider").addEventListener("input",e=>{pauseRadar();showRadarFrame(Number(e.target.value))});
 $("layerRadar").onclick=()=>setRadarOn(!radar.on);
 
-/* cloud cover layer (model grid from Open-Meteo, drawn as soft patches) */
+/* model layers: rain + clouds, drawn from an Open-Meteo grid as soft patches (works everywhere, not live radar) */
 map.createPane("cloudPane");map.getPane("cloudPane").style.zIndex=340;
-const cloud={on:false,group:L.layerGroup(),token:0,timer:null,renderer:L.svg({pane:"cloudPane",padding:.6})};
-async function updateClouds(){
-  if(!cloud.on)return;
-  const my=++cloud.token,b=map.getBounds().pad(.2),cols=10,rows=6;
+map.createPane("rainPane");map.getPane("rainPane").style.zIndex=345;
+const grid={cloud:false,rain:false,cg:L.layerGroup(),rg:L.layerGroup(),token:0,timer:null,
+  cr:L.svg({pane:"cloudPane",padding:.6}),rr:L.svg({pane:"rainPane",padding:.6})};
+function updateNote(){
+  const n=$("radarNote");
+  if(radar.failed&&radar.on)n.textContent="Some radar tiles failed to load (blocked or rate-limited). Try Rain (model) · © RainViewer";
+  else if(grid.rain||grid.cloud)n.textContent="Rain/Clouds (model) = forecast data, not live radar · Radar © RainViewer";
+  else n.textContent="No colors on the radar? Coverage varies by region — try Rain (model) · © RainViewer";
+}
+async function updateGrid(){
+  if(!grid.cloud&&!grid.rain)return;
+  const my=++grid.token,b=map.getBounds().pad(.2),cols=10,rows=6;
   const S=Math.max(-84,b.getSouth()),N=Math.min(84,b.getNorth()),W=b.getWest(),E=b.getEast();
   const dLat=(N-S)/rows,dLon=(E-W)/cols,lats=[],lons=[];
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){lats.push((S+(r+.5)*dLat).toFixed(2));lons.push((((W+(c+.5)*dLon+540)%360)-180).toFixed(2))}
   try{
-    const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(",")}&longitude=${lons.join(",")}&current=cloud_cover`);
+    const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(",")}&longitude=${lons.join(",")}&current=cloud_cover,precipitation`);
     if(!res.ok)throw 0;let j=await res.json();if(!Array.isArray(j))j=[j];
-    if(my!==cloud.token||!cloud.on)return;
-    cloud.group.clearLayers();
+    if(my!==grid.token)return;
+    grid.cg.clearLayers();grid.rg.clearLayers();
     const col=document.body.classList.contains("light")?"#5d6f8c":"#ffffff";
     j.forEach((x,i)=>{
-      const cc=x.current?.cloud_cover;if(cc==null)return;
-      const lat=Number(lats[i]),lon=W+((i%cols)+.5)*dLon;
-      L.rectangle([[lat-dLat/2,lon-dLon/2],[lat+dLat/2,lon+dLon/2]],{renderer:cloud.renderer,stroke:false,fillColor:col,fillOpacity:Math.min(.85,cc/100*.85),interactive:false}).addTo(cloud.group);
+      const cc=x.current?.cloud_cover,pr=x.current?.precipitation,lat=Number(lats[i]),lon=W+((i%cols)+.5)*dLon;
+      const bnd=[[lat-dLat/2,lon-dLon/2],[lat+dLat/2,lon+dLon/2]];
+      if(grid.cloud&&cc!=null)L.rectangle(bnd,{renderer:grid.cr,stroke:false,fillColor:col,fillOpacity:Math.min(.85,cc/100*.85),interactive:false}).addTo(grid.cg);
+      if(grid.rain&&pr!=null&&pr>=.05)L.rectangle(bnd,{renderer:grid.rr,stroke:false,fillColor:"#2f9bff",fillOpacity:Math.min(.9,.3+pr*.2),interactive:false}).addTo(grid.rg);
     });
-  }catch(_){showToast("Could not load the cloud layer.","error")}
+  }catch(_){showToast("Could not load the model layers.","error")}
 }
-function setCloudOn(on){
-  cloud.on=on;$("layerCloud").setAttribute("aria-pressed",String(on));
-  if(on){cloud.group.addTo(map);updateClouds();$("radarNote").textContent="Clouds: model cover, not live satellite · Radar © RainViewer"}
-  else{cloud.token++;map.removeLayer(cloud.group);cloud.group.clearLayers();$("radarNote").textContent="Radar coverage varies by region · © RainViewer"}
+function setGrid(kind,on){
+  grid[kind]=on;
+  $(kind==="cloud"?"layerCloud":"layerRain").setAttribute("aria-pressed",String(on));
+  const g=kind==="cloud"?grid.cg:grid.rg;
+  if(on){g.addTo(map);updateGrid()}else{g.clearLayers();map.removeLayer(g)}
+  if(!grid.cloud&&!grid.rain)grid.token++;
+  updateNote();
 }
-$("layerCloud").onclick=()=>setCloudOn(!cloud.on);
-map.on("moveend",()=>{if(!cloud.on)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(updateClouds,700)});
+$("layerCloud").onclick=()=>setGrid("cloud",!grid.cloud);
+$("layerRain").onclick=()=>setGrid("rain",!grid.rain);
+map.on("moveend",()=>{if(!grid.cloud&&!grid.rain)return;clearTimeout(grid.timer);grid.timer=setTimeout(updateGrid,700)});
+updateNote();
 
 /* approaching-rain outlook (next 6 h, 15-minute steps) */
 async function loadNowcast(lat,lon){
