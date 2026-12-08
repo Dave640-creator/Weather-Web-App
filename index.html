@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b1e36">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Atmos — live weather, hourly and 5-day forecast, air quality and an animated rain map for any place.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 28 28%27%3E%3Crect width=%2728%27 height=%2728%27 rx=%277%27 fill=%27%231f7fe0%27/%3E%3Ccircle cx=%2710.5%27 cy=%2710.5%27 r=%275.2%27 fill=%27%23ffd36e%27/%3E%3Cpath d=%27M8.5 22.5h11.2a4.6 4.6 0 0 0 .6-9.15A6.2 6.2 0 0 0 8.6 14.6a4 4 0 0 0-.1 7.9Z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Atmos — Weather Intelligence</title>
 <script>document.documentElement.classList.add("js")</script>
@@ -443,6 +449,11 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 @keyframes bolt{0%,40%,100%{opacity:1}44%{opacity:.15}48%{opacity:1}52%{opacity:.25}58%{opacity:1}}
 @keyframes fogMove{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
 
+/* small icons only animate on hover (saves lots of idle animation work) */
+.hour svg.wx *,.day svg.wx *,.compare-icon svg.wx *{animation-play-state:paused}
+.hour:hover svg.wx *,.day:hover svg.wx *,.compare-card:hover svg.wx *{animation-play-state:running}
+body.paused *,body.paused *:before,body.paused *:after{animation-play-state:paused!important}
+
 /* ---------- Responsive ---------- */
 @media(max-width:1100px){
   .layout,.bottom-grid,.pair{grid-template-columns:1fr}
@@ -765,7 +776,6 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -871,11 +881,13 @@ async function geocode(q){
   const x=j.results[0];
   return {name:x.name,country:x.country||"",latitude:x.latitude,longitude:x.longitude};
 }
+let sugSeq=0;
 async function suggestPlaces(q){
+  const my=++sugSeq;
   if(q.trim().length<2){closeSearch();return}
   try{
     const url=`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`;
-    const r=await fetch(url); if(!r.ok) return; const j=await r.json(); const results=j.results||[];
+    const r=await fetch(url); if(!r.ok||my!==sugSeq) return; const j=await r.json(); if(my!==sugSeq) return; const results=j.results||[];
     const box=$("searchResults");
     if(!results.length){box.innerHTML='<div class="search-meta">No matching locations</div>';box.classList.add("show");$("searchInput").setAttribute("aria-expanded","true");return}
     box.innerHTML='<div class="search-meta">Locations</div>'+results.map((x,i)=>`<button type="button" class="search-result" role="option" data-index="${i}"><span class="pin">${UI.pin}</span><span><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml([x.admin1,x.country].filter(Boolean).join(", "))}</small></span></button>`).join("");
@@ -884,7 +896,13 @@ async function suggestPlaces(q){
   }catch(_){}
 }
 
-async function weather(lat,lon){
+const apiCache=new Map();
+async function cached(key,fn,ttl=300000){
+  const hit=apiCache.get(key);if(hit&&Date.now()-hit.t<ttl)return hit.v;
+  const v=await fn();apiCache.set(key,{t:Date.now(),v});return v;
+}
+async function weather(lat,lon){return cached(`w${(+lat).toFixed(2)},${(+lon).toFixed(2)}`,()=>weatherRaw(lat,lon))}
+async function weatherRaw(lat,lon){
   const p = new URLSearchParams({
     latitude:lat, longitude:lon, timezone:"auto", forecast_days:"5",
     current:"temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,visibility,is_day",
@@ -896,7 +914,8 @@ async function weather(lat,lon){
   return await r.json();
 }
 
-async function airQuality(lat,lon){
+async function airQuality(lat,lon){return cached(`a${(+lat).toFixed(2)},${(+lon).toFixed(2)}`,()=>airRaw(lat,lon))}
+async function airRaw(lat,lon){
   const p=new URLSearchParams({
     latitude:lat,longitude:lon,timezone:"auto",
     current:"us_aqi,pm2_5,pm10,ozone"
@@ -910,14 +929,14 @@ async function loadPlace(place, save=true){
   showLoading(true);
   try{
     state.place=place;
-    state.data=await weather(place.latitude,place.longitude);
-    try{state.air=await airQuality(place.latitude,place.longitude)}catch(e){state.air=null}
+    loadNowcast(place.latitude,place.longitude);
+    const [wd,ad]=await Promise.all([weather(place.latitude,place.longitude),airQuality(place.latitude,place.longitude).catch(()=>null)]);
+    state.data=wd;state.air=ad;
     if(save) addHistory(place);
     render();
-    loadNowcast(place.latitude,place.longitude);
     if(save) showToast(`Weather updated for ${place.name}.`,"success");
     map.setView([place.latitude,place.longitude],7,{animate:false});
-    if(!model.started){model.started=true;setModelOn(true)}
+    if(model.armed&&!model.started){model.started=true;setModelOn(true)}
     if(state.marker) state.marker.setLatLng([place.latitude,place.longitude]);
     else state.marker=L.marker([place.latitude,place.longitude]).addTo(map);
   }catch(e){showToast(e.message||"Could not load weather. Try again.","error")}
@@ -1049,7 +1068,14 @@ function renderHourly(d,idx){
     const r=Math.round(h.precipitation_probability[k]||0);
     return `<div class="hour${i===0?" now":""}" style="--i:${Math.min(i,10)}"><span class="h-t">${i===0?"Now":new Date(t).toLocaleTimeString([], {hour:"numeric"})}</span><div class="h-i">${wxIcon(w[0],day?1:0)}</div><b>${temp(h.temperature_2m[k])}°</b><span class="h-r">${r>0?r+"%":"&nbsp;"}</span></div>`}).join("");
 }
+let chartLib=null,chartPending=null,chartWanted=false;
+function loadChartLib(){return chartLib||(chartLib=new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js";sc.async=true;sc.onload=res;sc.onerror=()=>{chartLib=null;rej()};document.head.appendChild(sc)}))}
 function renderChart(h,start){
+  chartPending=[h,start];
+  if(window.Chart)return drawChart(h,start);
+  if(chartWanted)loadChartLib().then(()=>chartPending&&drawChart(...chartPending)).catch(()=>{});
+}
+function drawChart(h,start){
   const times=h.time.slice(start,start+24);
   const values=h.temperature_2m.slice(start,start+24).map(temp);
   const cs=getComputedStyle(document.body);
@@ -1085,20 +1111,21 @@ function renderAir(){
   tween($("ozone"),a.ozone,1);
 }
 
+const pN=n=>reduceMotion?0:Math.round(n*(innerWidth<700?.5:1));
 function renderParticles(code,isDay){
   const p=$("particles");p.innerHTML="";
   const rainy=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95, snowy=(code>=71&&code<=77)||code===85||code===86;
   const add=(cls,css)=>{const x=document.createElement("i");x.className=cls;x.style.cssText=css;p.appendChild(x)};
   if(rainy){
-    for(let i=0;i<46;i++)add("drop",`left:${Math.random()*105}%;height:${28+Math.random()*30}px;opacity:${.25+Math.random()*.5};animation-duration:${.7+Math.random()*.5}s;animation-delay:${-Math.random()*1.5}s`);
+    for(let i=0;i<pN(46);i++)add("drop",`left:${Math.random()*105}%;height:${28+Math.random()*30}px;opacity:${.25+Math.random()*.5};animation-duration:${.7+Math.random()*.5}s;animation-delay:${-Math.random()*1.5}s`);
   }else if(snowy){
-    for(let i=0;i<40;i++){const s=3+Math.random()*4;add("flake",`left:${Math.random()*100}%;width:${s}px;height:${s}px;opacity:${.4+Math.random()*.5};animation-duration:${6+Math.random()*6}s;animation-delay:${-Math.random()*8}s`)}
+    for(let i=0;i<pN(40);i++){const s=3+Math.random()*4;add("flake",`left:${Math.random()*100}%;width:${s}px;height:${s}px;opacity:${.4+Math.random()*.5};animation-duration:${6+Math.random()*6}s;animation-delay:${-Math.random()*8}s`)}
   }
   if(!rainy&&!snowy&&!isDay&&code<=3){
-    for(let i=0;i<55;i++){const s=1+Math.random()*2;add("star",`left:${Math.random()*100}%;top:${Math.random()*70}%;width:${s}px;height:${s}px;animation-duration:${2+Math.random()*3}s;animation-delay:${-Math.random()*4}s`)}
+    for(let i=0;i<pN(55);i++){const s=1+Math.random()*2;add("star",`left:${Math.random()*100}%;top:${Math.random()*70}%;width:${s}px;height:${s}px;animation-duration:${2+Math.random()*3}s;animation-delay:${-Math.random()*4}s`)}
   }
   if(!rainy&&!snowy&&code>=1&&code<=48){
-    for(let i=0;i<3;i++)add("cloud",`top:${12+i*20}%;animation-duration:${60+i*25}s;animation-delay:${-i*22}s`);
+    for(let i=0;i<pN(3);i++)add("cloud",`top:${12+i*20}%;animation-duration:${60+i*25}s;animation-delay:${-i*22}s`);
   }
 }
 
@@ -1106,11 +1133,11 @@ function renderHeroFx(code,isDay){
   const p=$("heroFx");p.innerHTML="";
   const rainy=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95, snowy=(code>=71&&code<=77)||code===85||code===86;
   const add=(cls,css)=>{const x=document.createElement("i");x.className=cls;x.style.cssText=css;p.appendChild(x)};
-  if(rainy)for(let i=0;i<30;i++)add("drop",`left:${Math.random()*105}%;height:${22+Math.random()*24}px;opacity:${.25+Math.random()*.45};animation-duration:${.7+Math.random()*.5}s;animation-delay:${-Math.random()*1.5}s`);
-  else if(snowy)for(let i=0;i<26;i++){const s=3+Math.random()*4;add("flake",`left:${Math.random()*100}%;width:${s}px;height:${s}px;opacity:${.5+Math.random()*.5};animation-duration:${5+Math.random()*5}s;animation-delay:${-Math.random()*8}s`)}
+  if(rainy)for(let i=0;i<pN(30);i++)add("drop",`left:${Math.random()*105}%;height:${22+Math.random()*24}px;opacity:${.25+Math.random()*.45};animation-duration:${.7+Math.random()*.5}s;animation-delay:${-Math.random()*1.5}s`);
+  else if(snowy)for(let i=0;i<pN(26);i++){const s=3+Math.random()*4;add("flake",`left:${Math.random()*100}%;width:${s}px;height:${s}px;opacity:${.5+Math.random()*.5};animation-duration:${5+Math.random()*5}s;animation-delay:${-Math.random()*8}s`)}
   else{
-    if(!isDay&&code<=3)for(let i=0;i<36;i++){const s=1+Math.random()*2;add("star",`left:${Math.random()*100}%;top:${Math.random()*80}%;width:${s}px;height:${s}px;animation-duration:${2+Math.random()*3}s;animation-delay:${-Math.random()*4}s`)}
-    if(code>=1&&code<=48)for(let i=0;i<2;i++)add("cloud",`top:${55+i*22}%;animation-duration:${50+i*20}s;animation-delay:${-i*25}s`);
+    if(!isDay&&code<=3)for(let i=0;i<pN(36);i++){const s=1+Math.random()*2;add("star",`left:${Math.random()*100}%;top:${Math.random()*80}%;width:${s}px;height:${s}px;animation-duration:${2+Math.random()*3}s;animation-delay:${-Math.random()*4}s`)}
+    if(code>=1&&code<=48)for(let i=0;i<pN(2);i++)add("cloud",`top:${55+i*22}%;animation-duration:${50+i*20}s;animation-delay:${-i*25}s`);
   }
 }
 function addHistory(place){
@@ -1156,8 +1183,7 @@ map.on("mouseout",()=>map.scrollWheelZoom.disable());
 map.on("click",async e=>{
   showLoading(true);
   try{
-    const w=await weather(e.latlng.lat,e.latlng.lng);
-    let air=null;try{air=await airQuality(e.latlng.lat,e.latlng.lng)}catch(_){}
+    const [w,air]=await Promise.all([weather(e.latlng.lat,e.latlng.lng),airQuality(e.latlng.lat,e.latlng.lng).catch(()=>null)]);
     state.place={name:"Pinned location",country:`${e.latlng.lat.toFixed(2)}, ${e.latlng.lng.toFixed(2)}`,latitude:e.latlng.lat,longitude:e.latlng.lng};
     state.data=w;state.air=air;render();loadNowcast(e.latlng.lat,e.latlng.lng);
     if(state.marker)state.marker.setLatLng(e.latlng);
@@ -1167,8 +1193,8 @@ map.on("click",async e=>{
 
 /* ================= Live rain radar ================= */
 const SUB=4; /* sub-frames per hour for smooth motion */
-const radar={frames:[],pastCount:0,layers:[],idx:0,ok:false,on:false,host:"",opacity:.85,loadedTiles:0,failedTiles:0,failed:false};
-const model={on:false,ok:false,loading:false,started:false,urls:[],times:[],nowMs:0,idx:0,overlay:null,bounds:null,token:0,timer:null};
+const radar={frames:[],pastCount:0,layers:[],idx:0,ok:false,on:false,host:"",opacity:.85,loadedTiles:0,failedTiles:0,failed:false,req:false};
+const model={on:false,ok:false,loading:false,started:false,armed:false,grids:null,ups:[],g:null,H:0,urls:[],times:[],nowMs:0,idx:0,overlay:null,bounds:null,token:0,timer:null};
 const player={playing:false,timer:null,warm:false};
 const fmtClock=ms=>new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:state.data?.timezone}).format(new Date(ms));
 const spanTxt=m=>{m=Math.abs(m);return m<60?`${m} min`:`${+(m/60).toFixed(1)} h`};
@@ -1234,7 +1260,7 @@ function setRadarOn(on){
   radar.on=on;$("layerRadar").setAttribute("aria-pressed",String(on));
   if(!on)radar.layers.forEach(l=>{if(l&&map.hasLayer(l))map.removeLayer(l)});
   else if(radar.ok){$("radarSlider").max=radar.frames.length-1;showRadarFrame(radar.idx||radar.pastCount-1)}
-  else{$("radarTime").textContent="—";$("radarAgo").textContent=radar.failed?"Radar unavailable":"Loading radar…"}
+  else{if(!radar.req){radar.req=true;initRadar()}$("radarTime").textContent="—";$("radarAgo").textContent=radar.failed?"Radar unavailable":"Loading radar…"}
   syncControls();updateNote();
 }
 async function initRadar(){
@@ -1279,6 +1305,18 @@ function frameURL(A,B,t,g){
   }
   ctx.putImageData(img,0,0);return cv.toDataURL("image/png");
 }
+function upAt(h){return model.ups[h]||(model.ups[h]=upsample(model.grids[h],model.g))}
+function frameUrl(i){
+  if(model.urls[i])return model.urls[i];
+  const h=Math.min(Math.floor(i/SUB),model.H-1),k=i-h*SUB;
+  return model.urls[i]=frameURL(upAt(h),upAt(Math.min(h+1,model.H-1)),k/SUB,model.g);
+}
+function warmFrames(from){ /* build remaining frames one at a time while the browser is idle */
+  const my=model.token,idle=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:300}):f=>setTimeout(f,24);
+  let i=from;
+  const step=()=>{if(my!==model.token||!model.on)return;while(i<model.urls.length&&model.urls[i])i++;if(i>=model.urls.length)return;frameUrl(i);idle(step)};
+  idle(step);
+}
 async function buildModel(){
   const my=++model.token;model.ok=false;model.loading=true;syncControls();
   $("radarAgo").textContent="Loading rain forecast…";$("radarTime").textContent="—";
@@ -1294,32 +1332,27 @@ async function buildModel(){
     const grids=hours.map((_,h)=>Float32Array.from(j,x=>Math.max(0,x.hourly.precipitation[h]||0)));
     const mS=mercY(S),mN=mercY(N),wRad=(E-W)*Math.PI/180,CW=640,CH=Math.min(740,Math.max(200,Math.round(CW*(mN-mS)/wRad)));
     const g={cols,rows,S,N,dLat,mS,mN,CW,CH};prepGrid(g);
-    const ups=grids.map(f=>upsample(f,g));
-    const urls=[],times=[];
-    for(let h=0;h<H;h++){
-      const steps=h===H-1?1:SUB;
-      for(let k=0;k<steps;k++){
-        urls.push(frameURL(ups[h],ups[Math.min(h+1,H-1)],k/SUB,g));times.push(hours[h]+k*(3600e3/SUB));
-      }
-    }
+    const times=[];
+    for(let h=0;h<H;h++){const steps=h===H-1?1:SUB;for(let k=0;k<steps;k++)times.push(hours[h]+k*(3600e3/SUB))}
     if(my!==model.token)return;
-    model.urls=urls;model.times=times;model.nowMs=Date.now();
+    model.g=g;model.grids=grids;model.H=H;model.ups=new Array(H);model.urls=new Array(times.length);model.times=times;model.nowMs=Date.now();
     model.nowF=times.reduce((best,t,i)=>Math.abs(t-model.nowMs)<Math.abs(times[best]-model.nowMs)?i:best,0);
     model.bounds=b;
     const ll=L.latLngBounds([[S,W],[N,E]]);
     if(model.overlay&&map.hasLayer(model.overlay))map.removeLayer(model.overlay);
-    model.overlay=L.imageOverlay(urls[Math.min(model.idx||model.nowF,urls.length-1)],ll,{opacity:.85,zIndex:400,interactive:false});
+    model.overlay=L.imageOverlay(frameUrl(Math.min(model.idx||model.nowF,times.length-1)),ll,{opacity:.85,zIndex:400,interactive:false});
     if(model.on)model.overlay.addTo(map);
     model.ok=true;
-    $("radarSlider").max=urls.length-1;
-    showModelFrame(Math.min(model.idx||model.nowF,urls.length-1));
+    $("radarSlider").max=times.length-1;
+    showModelFrame(Math.min(model.idx||model.nowF,times.length-1));
+    warmFrames(0);
   }catch(_){
     if(my===model.token){model.ok=false;$("radarAgo").textContent="Forecast unavailable";showToast("Could not load the rain forecast layer.","error")}
   }finally{if(my===model.token){model.loading=false;syncControls();updateNote()}}
 }
 function showModelFrame(i){
   if(!model.ok||!model.on)return;
-  model.idx=i;model.overlay.setUrl(model.urls[i]);
+  model.idx=i;model.overlay.setUrl(frameUrl(i));
   $("radarSlider").value=i;
   const ms=model.times[i],diff=Math.round((ms-model.nowMs)/60000);
   $("radarTime").textContent=fmtClock(ms);
@@ -1398,7 +1431,7 @@ async function loadNowcast(lat,lon){
   }catch(_){ro.dataset.state="load";$("roTitle").textContent="Rain outlook unavailable";$("roSub").textContent="Could not load the short-term forecast right now."}
 }
 
-initRadar();updateNote();
+updateNote();
 if("IntersectionObserver" in window&&!reduceMotion){
   const io=new IntersectionObserver(es=>{
     if(!es.some(e=>e.isIntersecting))return;io.disconnect();
@@ -1469,7 +1502,15 @@ setFavBtn(false);
 renderHistory();renderFavorites();observeReveals();
 loadPlace(state.place,false);
 window.addEventListener("load",()=>setTimeout(()=>map.invalidateSize(),300));
-window.addEventListener("resize",()=>map.invalidateSize());
+let rsT;window.addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>map.invalidateSize(),150)});
+document.addEventListener("visibilitychange",()=>{document.body.classList.toggle("paused",document.hidden);if(document.hidden)pausePlayer()});
+/* heavy parts start only when they are close to the screen */
+if("IntersectionObserver" in window){
+  const nearMap=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){nearMap.disconnect();model.armed=true;if(!model.started&&state.data){model.started=true;setModelOn(true)}}},{rootMargin:"0px 0px 700px 0px"});
+  nearMap.observe($("mapSection"));
+  const nearChart=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){nearChart.disconnect();chartWanted=true;loadChartLib().then(()=>chartPending&&drawChart(...chartPending)).catch(()=>{})}},{rootMargin:"0px 0px 900px 0px"});
+  nearChart.observe($("hourly"));
+}else{model.armed=true;chartWanted=true;loadChartLib().then(()=>chartPending&&drawChart(...chartPending)).catch(()=>{})}
 </script>
 </body>
 </html>
