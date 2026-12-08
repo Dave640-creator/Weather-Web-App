@@ -451,7 +451,13 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 
 /* small icons only animate on hover (saves lots of idle animation work) */
 .hour svg.wx *,.day svg.wx *,.compare-icon svg.wx *{animation-play-state:paused}
-.hour:hover svg.wx *,.day:hover svg.wx *,.compare-card:hover svg.wx *{animation-play-state:running}
+.vis svg.wx *{animation-play-state:running}
+/* lite mode: only switched on automatically when this device can't keep up (see checkPerf) */
+body.lite{--card:rgba(24,38,60,.86)}
+body.light.lite{--card:rgba(255,255,255,.92)}
+body.lite .card,body.lite .searchbar,body.lite .quick-links,body.lite .icon-btn,body.lite .unit-btn,body.lite .hour,body.lite .status-pill{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.lite .scene-orb,body.lite .hero:before,body.lite .hero:after{animation:none}
+body.lite .cloud{filter:none}
 body.paused *,body.paused *:before,body.paused *:after{animation-play-state:paused!important}
 
 /* ---------- Responsive ---------- */
@@ -780,6 +786,7 @@ body.paused *,body.paused *:before,body.paused *:after{animation-play-state:paus
 <script>
 const $ = id => document.getElementById(id);
 const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const perf = {lite:false};
 const state = {
   unit: localStorage.getItem("unit") || "C",
   theme: localStorage.getItem("theme") || "dark",
@@ -1033,11 +1040,35 @@ function render(animate=true){
   renderHeroFx(c.weather_code,isDay);
   document.body.classList.remove("skel");
   syncFavoriteBtn();
+  watchVis();
   $("unitBtn").textContent=state.unit==="C"?"°C":"°F";
   if(animate){const hero=document.querySelector(".hero");hero.classList.remove("refresh");void hero.offsetWidth;hero.classList.add("refresh")}
   observeReveals();
 }
 
+const visIO="IntersectionObserver" in window?new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("vis",e.isIntersecting)),{rootMargin:"80px"}):null;
+function watchVis(){document.querySelectorAll(".hour:not([data-v]),.day:not([data-v]),.compare-col:not([data-v])").forEach(el=>{el.dataset.v="1";visIO?visIO.observe(el):el.classList.add("vis")})}
+
+/* adaptive quality: full effects by default, lite only if this device measures below ~40 fps */
+function enableLite(){
+  if(perf.lite)return;perf.lite=true;document.body.classList.add("lite");
+  renderParticles(lastFx.code,lastFx.isDay);renderHeroFx(lastFx.code,lastFx.isDay);
+}
+let perfBad=0,perfBusy=false;
+function checkPerf(){
+  if(perf.lite||reduceMotion||document.hidden||perfBusy)return;perfBusy=true;
+  let frames=0,t0=0,hidden=false;const onVis=()=>{hidden=true};document.addEventListener("visibilitychange",onVis,{once:true});
+  const f=t=>{
+    if(!t0)t0=t;frames++;if(t-t0<2000)return requestAnimationFrame(f);
+    document.removeEventListener("visibilitychange",onVis);perfBusy=false;
+    if(hidden||document.hidden)return;
+    const fps=frames/((t-t0)/1000);
+    if(fps<40){perfBad++;if(perfBad>=2)enableLite();else setTimeout(checkPerf,1200)}else perfBad=0;
+  };
+  requestAnimationFrame(f);
+}
+const liteParam=new URLSearchParams(location.search).get("lite");
+if(liteParam==="1")perf.lite=true;
 function advice(c,rain,uv){
   if([95,96,99].includes(c.weather_code)) return "Storm conditions possible — stay alert and plan around the weather.";
   if(rain>=60) return "Rain is likely. An umbrella or light rain jacket would be useful.";
@@ -1111,8 +1142,10 @@ function renderAir(){
   tween($("ozone"),a.ozone,1);
 }
 
-const pN=n=>reduceMotion?0:Math.round(n*(innerWidth<700?.5:1));
+const pN=n=>reduceMotion?0:Math.round(n*(perf.lite?.5:1));
+let lastFx={code:2,isDay:1};
 function renderParticles(code,isDay){
+  lastFx={code,isDay};
   const p=$("particles");p.innerHTML="";
   const rainy=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95, snowy=(code>=71&&code<=77)||code===85||code===86;
   const add=(cls,css)=>{const x=document.createElement("i");x.className=cls;x.style.cssText=css;p.appendChild(x)};
@@ -1130,6 +1163,7 @@ function renderParticles(code,isDay){
 }
 
 function renderHeroFx(code,isDay){
+  lastFx={code,isDay};
   const p=$("heroFx");p.innerHTML="";
   const rainy=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95, snowy=(code>=71&&code<=77)||code===85||code===86;
   const add=(cls,css)=>{const x=document.createElement("i");x.className=cls;x.style.cssText=css;p.appendChild(x)};
@@ -1227,6 +1261,7 @@ function playPlayer(){
   if(radar.on)radar.frames.forEach((_,i)=>{const l=radarLayer(i);if(!map.hasLayer(l))l.addTo(map)}); /* preload every radar frame */
   if(curIdx()>=frameCount()-1)showFrame(0);
   clearTimeout(player.timer);player.timer=setTimeout(tickPlayer,radar.on&&!player.warm?1600:450);player.warm=true;
+  setTimeout(()=>{if(liteParam!=="0")checkPerf()},2500); /* re-check while the rain loop is running */
 }
 $("radarPlay").onclick=()=>player.playing?pausePlayer():playPlayer();
 $("radarSlider").addEventListener("input",e=>{pausePlayer();showFrame(Number(e.target.value))});
@@ -1501,7 +1536,7 @@ $("themeBtn").setAttribute("aria-label",state.theme==="dark"?"Switch to light th
 setFavBtn(false);
 renderHistory();renderFavorites();observeReveals();
 loadPlace(state.place,false);
-window.addEventListener("load",()=>setTimeout(()=>map.invalidateSize(),300));
+window.addEventListener("load",()=>{setTimeout(()=>map.invalidateSize(),300);if(liteParam==="1")document.body.classList.add("lite");else if(liteParam!=="0")setTimeout(checkPerf,3000)});
 let rsT;window.addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>map.invalidateSize(),150)});
 document.addEventListener("visibilitychange",()=>{document.body.classList.toggle("paused",document.hidden);if(document.hidden)pausePlayer()});
 /* heavy parts start only when they are close to the screen */
