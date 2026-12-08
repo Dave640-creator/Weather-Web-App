@@ -311,7 +311,7 @@ body.light .icon-btn .i-moon{display:block}
 #map{position:absolute;inset:0;z-index:0;background:var(--bg)}
 body:not(.light) .base-tiles{filter:brightness(.7) contrast(1.05) saturate(.65)}
 .leaflet-cloud-pane{filter:blur(20px);pointer-events:none}
-.leaflet-rain-pane{filter:blur(14px);pointer-events:none}
+.leaflet-image-layer{image-rendering:auto}
 .map-layers{position:absolute;z-index:500;top:62px;left:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 80px)}
 .layer-btn{display:inline-flex;align-items:center;min-height:36px;padding:0 15px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);font-size:13px;font-weight:600;box-shadow:var(--shadow);transition:background .2s,color .2s,transform .2s}
 .layer-btn:hover{transform:translateY(-2px)}
@@ -343,6 +343,7 @@ body:not(.light) .base-tiles{filter:brightness(.7) contrast(1.05) saturate(.65)}
 .radar-time small{font-size:12px;color:var(--muted)}
 .radar-legend{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .radar-legend i{flex:0 0 120px;height:8px;border-radius:8px;background:linear-gradient(90deg,#b9e2ff,#4ea1ff,#1f5fe0,#5a2fc9)}
+.radar-legend.model i{background:linear-gradient(90deg,#82dcff,#46beff,#46cd78,#ebe13c,#ff9628,#f03c32,#d728c8)}
 .radar-legend em{margin-left:auto;font-style:normal;font-size:11px}
 .info-card{display:flex;flex-direction:column}
 .info-card .air{flex:1}
@@ -715,8 +716,8 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
       <div id="map" aria-label="Interactive weather map"></div>
       <div class="map-overlay"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>Click anywhere on the map to check weather</div>
       <div class="map-layers" role="group" aria-label="Map layers">
-        <button type="button" class="layer-btn" id="layerRadar" aria-pressed="true">Rain radar</button>
-        <button type="button" class="layer-btn" id="layerRain" aria-pressed="false">Rain (model)</button>
+        <button type="button" class="layer-btn" id="layerRain" aria-pressed="true">Rain forecast</button>
+        <button type="button" class="layer-btn" id="layerRadar" aria-pressed="false">Live radar</button>
         <button type="button" class="layer-btn" id="layerCloud" aria-pressed="false">Clouds</button>
       </div>
       </div>
@@ -728,9 +729,9 @@ svg.wx{overflow:visible;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
         <div class="radar-controls" id="radarControls">
           <button type="button" class="play-btn" id="radarPlay" aria-label="Play radar loop"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
           <input type="range" id="radarSlider" min="0" max="0" value="0" aria-label="Radar time">
-          <div class="radar-time"><b id="radarTime">—</b><small id="radarAgo">Loading radar…</small></div>
+          <div class="radar-time"><b id="radarTime">—</b><small id="radarAgo">Loading rain forecast…</small></div>
         </div>
-        <div class="radar-legend"><span>Light rain</span><i></i><span>Heavy rain</span><em id="radarNote"></em></div>
+        <div class="radar-legend model" id="radarLegend"><span>Light rain</span><i></i><span>Heavy rain</span><em id="radarNote"></em></div>
       </div>
     </article>
 
@@ -915,7 +916,8 @@ async function loadPlace(place, save=true){
     render();
     loadNowcast(place.latitude,place.longitude);
     if(save) showToast(`Weather updated for ${place.name}.`,"success");
-    map.setView([place.latitude,place.longitude],7);
+    map.setView([place.latitude,place.longitude],7,{animate:false});
+    if(!model.started){model.started=true;setModelOn(true)}
     if(state.marker) state.marker.setLatLng([place.latitude,place.longitude]);
     else state.marker=L.marker([place.latitude,place.longitude]).addTo(map);
   }catch(e){showToast(e.message||"Could not load weather. Try again.","error")}
@@ -1164,8 +1166,46 @@ map.on("click",async e=>{
 });
 
 /* ================= Live rain radar ================= */
-const radar={frames:[],pastCount:0,layers:[],idx:0,timer:null,playing:false,ok:false,on:true,host:"",opacity:.85,warm:false,loadedTiles:0,failedTiles:0,failed:false};
-const fmtClock=ts=>new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:state.data?.timezone}).format(new Date(ts*1000));
+const SUB=4; /* sub-frames per hour for smooth motion */
+const radar={frames:[],pastCount:0,layers:[],idx:0,ok:false,on:false,host:"",opacity:.85,loadedTiles:0,failedTiles:0,failed:false};
+const model={on:false,ok:false,loading:false,started:false,urls:[],times:[],nowMs:0,idx:0,overlay:null,bounds:null,token:0,timer:null};
+const player={playing:false,timer:null,warm:false};
+const fmtClock=ms=>new Intl.DateTimeFormat([], {hour:"numeric",minute:"2-digit",timeZone:state.data?.timezone}).format(new Date(ms));
+const spanTxt=m=>{m=Math.abs(m);return m<60?`${m} min`:`${+(m/60).toFixed(1)} h`};
+function syncControls(){$("radarControls").classList.toggle("off",!((model.on&&model.ok)||(radar.on&&radar.ok)))}
+function frameCount(){return model.on?model.urls.length:radar.on?radar.frames.length:0}
+function curIdx(){return model.on?model.idx:radar.idx}
+function showFrame(i){if(model.on)showModelFrame(i);else if(radar.on)showRadarFrame(i)}
+function updateNote(){
+  const n=$("radarNote");let t;
+  if(model.on)t="Animated rain forecast (model data, past 3 h to next 12 h), not live radar.";
+  else if(radar.on)t=radar.failed?"Some radar tiles failed to load (blocked or rate-limited). Try Rain forecast · © RainViewer":"Live radar by RainViewer. No colors? Coverage varies by region — try Rain forecast. © RainViewer";
+  else t="Pick a rain layer above.";
+  if(cloud.on)t+=" Clouds = model cover.";
+  n.textContent=t;
+  $("radarLegend").classList.toggle("model",model.on);
+  if(!model.on&&!radar.on){$("radarTime").textContent="—";$("radarAgo").textContent="No rain layer selected"}
+}
+
+/* ---- player (shared by radar + forecast) ---- */
+function pausePlayer(){player.playing=false;clearTimeout(player.timer);$("radarPlay").classList.remove("playing");$("radarPlay").setAttribute("aria-label","Play rain loop")}
+function tickPlayer(){
+  if(!player.playing)return;
+  const n=frameCount();if(!n)return;
+  const next=(curIdx()+1)%n;showFrame(next);
+  player.timer=setTimeout(tickPlayer,next===n-1?1600:(model.on?330:650));
+}
+function playPlayer(){
+  if(!((model.on&&model.ok)||(radar.on&&radar.ok)))return;
+  player.playing=true;$("radarPlay").classList.add("playing");$("radarPlay").setAttribute("aria-label","Pause rain loop");
+  if(radar.on)radar.frames.forEach((_,i)=>{const l=radarLayer(i);if(!map.hasLayer(l))l.addTo(map)}); /* preload every radar frame */
+  if(curIdx()>=frameCount()-1)showFrame(0);
+  clearTimeout(player.timer);player.timer=setTimeout(tickPlayer,radar.on&&!player.warm?1600:450);player.warm=true;
+}
+$("radarPlay").onclick=()=>player.playing?pausePlayer():playPlayer();
+$("radarSlider").addEventListener("input",e=>{pausePlayer();showFrame(Number(e.target.value))});
+
+/* ---- live radar (RainViewer) ---- */
 function radarLayer(i){
   if(!radar.layers[i]){
     const f=radar.frames[i];
@@ -1177,97 +1217,151 @@ function radarLayer(i){
   return radar.layers[i];
 }
 function showRadarFrame(i){
-  if(!radar.ok)return;
+  if(!radar.ok||!radar.on)return;
   radar.idx=i;
-  if(radar.on){const l=radarLayer(i);if(!map.hasLayer(l))l.addTo(map)}
-  radar.layers.forEach((l,k)=>{if(l)l.setOpacity(radar.on&&k===i?radar.opacity:0)});
+  const l=radarLayer(i);if(!map.hasLayer(l))l.addTo(map);
+  radar.layers.forEach((x,k)=>{if(x)x.setOpacity(k===i?radar.opacity:0)});
   $("radarSlider").value=i;
-  const f=radar.frames[i],isFc=i>=radar.pastCount;
-  $("radarTime").textContent=fmtClock(f.time);
-  if(isFc)$("radarAgo").textContent="Forecast";
+  const f=radar.frames[i];
+  $("radarTime").textContent=fmtClock(f.time*1000);
+  if(i>=radar.pastCount)$("radarAgo").textContent="Forecast";
   else if(i===radar.pastCount-1)$("radarAgo").textContent=`Latest · ${Math.max(0,Math.round((Date.now()/1000-f.time)/60))} min ago`;
   else $("radarAgo").textContent=`${Math.round((radar.frames[radar.pastCount-1].time-f.time)/60)} min earlier`;
 }
-function pauseRadar(){radar.playing=false;clearTimeout(radar.timer);$("radarPlay").classList.remove("playing");$("radarPlay").setAttribute("aria-label","Play radar loop")}
-function tickRadar(){
-  if(!radar.playing)return;
-  const n=radar.frames.length,next=(radar.idx+1)%n;
-  showRadarFrame(next);
-  radar.timer=setTimeout(tickRadar,next===n-1?1600:650);
-}
-function playRadar(){
-  if(!radar.ok||!radar.on)return;
-  radar.playing=true;$("radarPlay").classList.add("playing");$("radarPlay").setAttribute("aria-label","Pause radar loop");
-  radar.frames.forEach((_,i)=>{const l=radarLayer(i);if(!map.hasLayer(l))l.addTo(map)}); /* preload every frame */
-  const first=radar.idx>=radar.frames.length-1; if(first)showRadarFrame(0);
-  clearTimeout(radar.timer);radar.timer=setTimeout(tickRadar,radar.warm?650:1600);radar.warm=true;
-}
 function setRadarOn(on){
-  radar.on=on;$("layerRadar").setAttribute("aria-pressed",String(on));updateNote();
-  $("radarControls").classList.toggle("off",!on||!radar.ok);
-  if(!on){pauseRadar();radar.layers.forEach(l=>{if(l&&map.hasLayer(l))map.removeLayer(l)})}
-  else showRadarFrame(radar.idx);
+  if(on&&model.on)setModelOn(false);
+  pausePlayer();
+  radar.on=on;$("layerRadar").setAttribute("aria-pressed",String(on));
+  if(!on)radar.layers.forEach(l=>{if(l&&map.hasLayer(l))map.removeLayer(l)});
+  else if(radar.ok){$("radarSlider").max=radar.frames.length-1;showRadarFrame(radar.idx||radar.pastCount-1)}
+  else{$("radarTime").textContent="—";$("radarAgo").textContent=radar.failed?"Radar unavailable":"Loading radar…"}
+  syncControls();updateNote();
 }
 async function initRadar(){
   try{
     const r=await fetch("https://api.rainviewer.com/public/weather-maps.json");if(!r.ok)throw 0;
     const j=await r.json(),past=j.radar?.past||[],fc=j.radar?.nowcast||[];if(!past.length)throw 0;
     radar.frames=[...past,...fc];radar.pastCount=past.length;radar.host=j.host;radar.ok=true;
-    const sl=$("radarSlider");sl.max=radar.frames.length-1;
-    showRadarFrame(past.length-1);
-    $("radarControls").classList.remove("off");
-  }catch(_){
-    $("radarAgo").textContent="Radar unavailable";$("radarTime").textContent="—";
-    $("radarControls").classList.add("off");radar.failed=true;updateNote();$("radarNote").textContent="Radar is unavailable right now — try Rain (model) instead.";
-  }
+    if(radar.on)setRadarOn(true);
+  }catch(_){radar.failed=true;if(radar.on){$("radarAgo").textContent="Radar unavailable";syncControls()}updateNote()}
 }
-$("radarPlay").onclick=()=>radar.playing?pauseRadar():playRadar();
-$("radarSlider").addEventListener("input",e=>{pauseRadar();showRadarFrame(Number(e.target.value))});
-$("layerRadar").onclick=()=>setRadarOn(!radar.on);
 
-/* model layers: rain + clouds, drawn from an Open-Meteo grid as soft patches (works everywhere, not live radar) */
-map.createPane("cloudPane");map.getPane("cloudPane").style.zIndex=340;
-map.createPane("rainPane");map.getPane("rainPane").style.zIndex=345;
-const grid={cloud:false,rain:false,cg:L.layerGroup(),rg:L.layerGroup(),token:0,timer:null,
-  cr:L.svg({pane:"cloudPane",padding:.6}),rr:L.svg({pane:"rainPane",padding:.6})};
-function updateNote(){
-  const n=$("radarNote");
-  if(radar.failed&&radar.on)n.textContent="Some radar tiles failed to load (blocked or rate-limited). Try Rain (model) · © RainViewer";
-  else if(grid.rain||grid.cloud)n.textContent="Rain/Clouds (model) = forecast data, not live radar · Radar © RainViewer";
-  else n.textContent="No colors on the radar? Coverage varies by region — try Rain (model) · © RainViewer";
+/* ---- animated rain forecast (Open-Meteo hourly grid -> smooth field -> PAGASA-style colors) ---- */
+const RAIN_STOPS=[[.05,[130,220,255,0]],[.3,[130,220,255,110]],[1,[70,190,255,165]],[2.5,[70,205,120,190]],[5,[235,225,60,205]],[10,[255,150,40,220]],[20,[240,60,50,232]],[40,[215,40,200,245]]];
+function rainColor(p){
+  if(p<=RAIN_STOPS[0][0])return null;
+  for(let i=1;i<RAIN_STOPS.length;i++){
+    if(p<=RAIN_STOPS[i][0]){const [p0,c0]=RAIN_STOPS[i-1],[p1,c1]=RAIN_STOPS[i],t=(p-p0)/(p1-p0);return c0.map((v,k)=>v+(c1[k]-v)*t)}
+  }
+  return RAIN_STOPS[RAIN_STOPS.length-1][1];
 }
-async function updateGrid(){
-  if(!grid.cloud&&!grid.rain)return;
-  const my=++grid.token,b=map.getBounds().pad(.2),cols=10,rows=6;
+const mercY=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
+function fieldToURL(f,g){
+  const cv=document.createElement("canvas");cv.width=g.CW;cv.height=g.CH;
+  const ctx=cv.getContext("2d"),img=ctx.createImageData(g.CW,g.CH),d=img.data;
+  for(let y=0;y<g.CH;y++){
+    const m=g.mN-(y+.5)/g.CH*(g.mN-g.mS),lat=(2*Math.atan(Math.exp(m))-Math.PI/2)*180/Math.PI;
+    const v=Math.min(g.rows-1,Math.max(0,(lat-g.S)/g.dLat-.5)),r0=Math.floor(v),r1=Math.min(g.rows-1,r0+1),fv=v-r0;
+    for(let x=0;x<g.CW;x++){
+      const u=Math.min(g.cols-1,Math.max(0,(x+.5)/g.CW*g.cols-.5)),c0=Math.floor(u),c1=Math.min(g.cols-1,c0+1),fu=u-c0;
+      const p=(f[r0*g.cols+c0]*(1-fu)+f[r0*g.cols+c1]*fu)*(1-fv)+(f[r1*g.cols+c0]*(1-fu)+f[r1*g.cols+c1]*fu)*fv;
+      const c=rainColor(p);if(!c)continue;
+      const o=(y*g.CW+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3];
+    }
+  }
+  ctx.putImageData(img,0,0);return cv.toDataURL("image/png");
+}
+async function buildModel(){
+  const my=++model.token;model.ok=false;model.loading=true;syncControls();
+  $("radarAgo").textContent="Loading rain forecast…";$("radarTime").textContent="—";
+  try{
+    const b=map.getBounds().pad(.3),cols=12,rows=8;
+    const S=Math.max(-80,b.getSouth()),N=Math.min(80,b.getNorth()),W=b.getWest(),E=b.getEast();
+    const dLat=(N-S)/rows,dLon=(E-W)/cols,lats=[],lons=[];
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){lats.push((S+(r+.5)*dLat).toFixed(2));lons.push((W+(c+.5)*dLon).toFixed(2))}
+    const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(",")}&longitude=${lons.join(",")}&hourly=precipitation&past_hours=3&forecast_hours=12&timezone=GMT`);
+    if(!res.ok)throw 0;let j=await res.json();if(!Array.isArray(j))j=[j];
+    if(my!==model.token)return;
+    const hours=j[0].hourly.time.map(t=>Date.parse(t+"Z")),H=hours.length;
+    const grids=hours.map((_,h)=>Float32Array.from(j,x=>Math.max(0,x.hourly.precipitation[h]||0)));
+    const mS=mercY(S),mN=mercY(N),wRad=(E-W)*Math.PI/180,CW=360,CH=Math.min(480,Math.max(120,Math.round(CW*(mN-mS)/wRad)));
+    const g={cols,rows,S,N,dLat,mS,mN,CW,CH};
+    const urls=[],times=[];
+    for(let h=0;h<H;h++){
+      const steps=h===H-1?1:SUB;
+      for(let k=0;k<steps;k++){
+        const t=k/SUB,f=new Float32Array(cols*rows);
+        for(let i=0;i<f.length;i++)f[i]=grids[h][i]+((h<H-1?grids[h+1][i]:grids[h][i])-grids[h][i])*t;
+        urls.push(fieldToURL(f,g));times.push(hours[h]+k*(3600e3/SUB));
+      }
+    }
+    if(my!==model.token)return;
+    model.urls=urls;model.times=times;model.nowMs=Date.now();
+    model.nowF=times.reduce((best,t,i)=>Math.abs(t-model.nowMs)<Math.abs(times[best]-model.nowMs)?i:best,0);
+    model.bounds=b;
+    const ll=L.latLngBounds([[S,W],[N,E]]);
+    if(model.overlay&&map.hasLayer(model.overlay))map.removeLayer(model.overlay);
+    model.overlay=L.imageOverlay(urls[Math.min(model.idx||model.nowF,urls.length-1)],ll,{opacity:.85,zIndex:400,interactive:false});
+    if(model.on)model.overlay.addTo(map);
+    model.ok=true;
+    $("radarSlider").max=urls.length-1;
+    showModelFrame(Math.min(model.idx||model.nowF,urls.length-1));
+  }catch(_){
+    if(my===model.token){model.ok=false;$("radarAgo").textContent="Forecast unavailable";showToast("Could not load the rain forecast layer.","error")}
+  }finally{if(my===model.token){model.loading=false;syncControls();updateNote()}}
+}
+function showModelFrame(i){
+  if(!model.ok||!model.on)return;
+  model.idx=i;model.overlay.setUrl(model.urls[i]);
+  $("radarSlider").value=i;
+  const ms=model.times[i],diff=Math.round((ms-model.nowMs)/60000);
+  $("radarTime").textContent=fmtClock(ms);
+  $("radarAgo").textContent=Math.abs(diff)<8?"Now":diff<0?`${spanTxt(diff)} ago`:`Forecast +${spanTxt(diff)}`;
+}
+async function setModelOn(on){
+  if(on&&radar.on)setRadarOn(false);
+  pausePlayer();
+  model.on=on;$("layerRain").setAttribute("aria-pressed",String(on));
+  if(!on){model.token++;model.loading=false;if(model.overlay&&map.hasLayer(model.overlay))map.removeLayer(model.overlay);syncControls();updateNote();return}
+  updateNote();
+  await buildModel();
+}
+$("layerRadar").onclick=()=>setRadarOn(!radar.on);
+$("layerRain").onclick=()=>setModelOn(!model.on);
+
+/* ---- cloud cover layer (model grid, soft patches) ---- */
+map.createPane("cloudPane");map.getPane("cloudPane").style.zIndex=340;
+const cloud={on:false,group:L.layerGroup(),token:0,timer:null,renderer:L.svg({pane:"cloudPane",padding:.6})};
+async function updateClouds(){
+  if(!cloud.on)return;
+  const my=++cloud.token,b=map.getBounds().pad(.2),cols=10,rows=6;
   const S=Math.max(-84,b.getSouth()),N=Math.min(84,b.getNorth()),W=b.getWest(),E=b.getEast();
   const dLat=(N-S)/rows,dLon=(E-W)/cols,lats=[],lons=[];
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){lats.push((S+(r+.5)*dLat).toFixed(2));lons.push((((W+(c+.5)*dLon+540)%360)-180).toFixed(2))}
   try{
-    const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(",")}&longitude=${lons.join(",")}&current=cloud_cover,precipitation`);
+    const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(",")}&longitude=${lons.join(",")}&current=cloud_cover`);
     if(!res.ok)throw 0;let j=await res.json();if(!Array.isArray(j))j=[j];
-    if(my!==grid.token)return;
-    grid.cg.clearLayers();grid.rg.clearLayers();
+    if(my!==cloud.token||!cloud.on)return;
+    cloud.group.clearLayers();
     const col=document.body.classList.contains("light")?"#5d6f8c":"#ffffff";
     j.forEach((x,i)=>{
-      const cc=x.current?.cloud_cover,pr=x.current?.precipitation,lat=Number(lats[i]),lon=W+((i%cols)+.5)*dLon;
-      const bnd=[[lat-dLat/2,lon-dLon/2],[lat+dLat/2,lon+dLon/2]];
-      if(grid.cloud&&cc!=null)L.rectangle(bnd,{renderer:grid.cr,stroke:false,fillColor:col,fillOpacity:Math.min(.85,cc/100*.85),interactive:false}).addTo(grid.cg);
-      if(grid.rain&&pr!=null&&pr>=.05)L.rectangle(bnd,{renderer:grid.rr,stroke:false,fillColor:"#2f9bff",fillOpacity:Math.min(.9,.3+pr*.2),interactive:false}).addTo(grid.rg);
+      const cc=x.current?.cloud_cover;if(cc==null)return;
+      const lat=Number(lats[i]),lon=W+((i%cols)+.5)*dLon;
+      L.rectangle([[lat-dLat/2,lon-dLon/2],[lat+dLat/2,lon+dLon/2]],{renderer:cloud.renderer,stroke:false,fillColor:col,fillOpacity:Math.min(.85,cc/100*.85),interactive:false}).addTo(cloud.group);
     });
-  }catch(_){showToast("Could not load the model layers.","error")}
+  }catch(_){showToast("Could not load the cloud layer.","error")}
 }
-function setGrid(kind,on){
-  grid[kind]=on;
-  $(kind==="cloud"?"layerCloud":"layerRain").setAttribute("aria-pressed",String(on));
-  const g=kind==="cloud"?grid.cg:grid.rg;
-  if(on){g.addTo(map);updateGrid()}else{g.clearLayers();map.removeLayer(g)}
-  if(!grid.cloud&&!grid.rain)grid.token++;
+function setCloudOn(on){
+  cloud.on=on;$("layerCloud").setAttribute("aria-pressed",String(on));
+  if(on){cloud.group.addTo(map);updateClouds()}
+  else{cloud.token++;map.removeLayer(cloud.group);cloud.group.clearLayers()}
   updateNote();
 }
-$("layerCloud").onclick=()=>setGrid("cloud",!grid.cloud);
-$("layerRain").onclick=()=>setGrid("rain",!grid.rain);
-map.on("moveend",()=>{if(!grid.cloud&&!grid.rain)return;clearTimeout(grid.timer);grid.timer=setTimeout(updateGrid,700)});
-updateNote();
+$("layerCloud").onclick=()=>setCloudOn(!cloud.on);
+map.on("moveend",()=>{
+  if(cloud.on){clearTimeout(cloud.timer);cloud.timer=setTimeout(updateClouds,700)}
+  if(model.on&&model.ok&&!model.loading&&model.bounds&&!model.bounds.contains(map.getBounds())){clearTimeout(model.timer);model.timer=setTimeout(()=>{if(model.on&&!model.loading)buildModel()},900)}
+});
 
 /* approaching-rain outlook (next 6 h, 15-minute steps) */
 async function loadNowcast(lat,lon){
@@ -1297,9 +1391,12 @@ async function loadNowcast(lat,lon){
   }catch(_){ro.dataset.state="load";$("roTitle").textContent="Rain outlook unavailable";$("roSub").textContent="Could not load the short-term forecast right now."}
 }
 
-initRadar();
+initRadar();updateNote();
 if("IntersectionObserver" in window&&!reduceMotion){
-  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();const w=setInterval(()=>{if(radar.ok&&!radar.playing){playRadar();clearInterval(w)}else if(!radar.ok&&$("radarAgo").textContent==="Radar unavailable")clearInterval(w)},400)}},{threshold:.4});
+  const io=new IntersectionObserver(es=>{
+    if(!es.some(e=>e.isIntersecting))return;io.disconnect();
+    let tries=0;const w=setInterval(()=>{tries++;if((model.ok||radar.ok)&&!player.playing){playPlayer();clearInterval(w)}else if(tries>40)clearInterval(w)},400);
+  },{threshold:.4});
   io.observe($("mapSection"));
 }
 
