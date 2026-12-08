@@ -1247,27 +1247,35 @@ async function initRadar(){
 }
 
 /* ---- animated rain forecast (Open-Meteo hourly grid -> smooth field -> PAGASA-style colors) ---- */
-const RAIN_STOPS=[[.05,[130,220,255,0]],[.3,[130,220,255,110]],[1,[70,190,255,165]],[2.5,[70,205,120,190]],[5,[235,225,60,205]],[10,[255,150,40,220]],[20,[240,60,50,232]],[40,[215,40,200,245]]];
-function rainColor(p){
-  if(p<=RAIN_STOPS[0][0])return null;
-  for(let i=1;i<RAIN_STOPS.length;i++){
-    if(p<=RAIN_STOPS[i][0]){const [p0,c0]=RAIN_STOPS[i-1],[p1,c1]=RAIN_STOPS[i],t=(p-p0)/(p1-p0);return c0.map((v,k)=>v+(c1[k]-v)*t)}
-  }
-  return RAIN_STOPS[RAIN_STOPS.length-1][1];
-}
+/* discrete intensity bands (mm/h) -> crisp radar-style colors, no hazy gradient */
+const RAIN_BANDS=[[.2,[120,215,255,150]],[.5,[60,170,255,175]],[1,[40,200,110,190]],[2.5,[150,220,50,205]],[5,[250,225,40,215]],[10,[255,150,30,225]],[20,[240,50,45,235]],[40,[215,40,200,245]]];
+function rainColor(p){let c=null;for(const b of RAIN_BANDS){if(p>=b[0])c=b[1];else break}return c}
 const mercY=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
-function fieldToURL(f,g){
+const crW=t=>[-.5*t*t*t+t*t-.5*t,1.5*t*t*t-2.5*t*t+1,-1.5*t*t*t+2*t*t+.5*t,.5*t*t*t-.5*t*t]; /* Catmull-Rom */
+function prepGrid(g){
+  g.xi=new Int16Array(g.CW*4);g.xw=new Float32Array(g.CW*4);g.yi=new Int16Array(g.CH*4);g.yw=new Float32Array(g.CH*4);
+  const cl=(v,n)=>Math.min(n-1,Math.max(0,v));
+  for(let x=0;x<g.CW;x++){const u=(x+.5)/g.CW*g.cols-.5,c0=Math.floor(u),w=crW(u-c0);for(let k=0;k<4;k++){g.xi[x*4+k]=cl(c0-1+k,g.cols);g.xw[x*4+k]=w[k]}}
+  for(let y=0;y<g.CH;y++){
+    const m=g.mN-(y+.5)/g.CH*(g.mN-g.mS),lat=(2*Math.atan(Math.exp(m))-Math.PI/2)*180/Math.PI,v=(lat-g.S)/g.dLat-.5,r0=Math.floor(v),w=crW(v-r0);
+    for(let k=0;k<4;k++){g.yi[y*4+k]=cl(r0-1+k,g.rows);g.yw[y*4+k]=w[k]}
+  }
+}
+function upsample(f,g){ /* bicubic upsample of the coarse grid to canvas resolution */
+  const out=new Float32Array(g.CW*g.CH);
+  for(let y=0;y<g.CH;y++)for(let x=0;x<g.CW;x++){
+    let s=0;
+    for(let j=0;j<4;j++){const base=g.yi[y*4+j]*g.cols;let r=0;for(let i=0;i<4;i++)r+=f[base+g.xi[x*4+i]]*g.xw[x*4+i];s+=r*g.yw[y*4+j]}
+    out[y*g.CW+x]=s>0?s:0;
+  }
+  return out;
+}
+function frameURL(A,B,t,g){
   const cv=document.createElement("canvas");cv.width=g.CW;cv.height=g.CH;
   const ctx=cv.getContext("2d"),img=ctx.createImageData(g.CW,g.CH),d=img.data;
-  for(let y=0;y<g.CH;y++){
-    const m=g.mN-(y+.5)/g.CH*(g.mN-g.mS),lat=(2*Math.atan(Math.exp(m))-Math.PI/2)*180/Math.PI;
-    const v=Math.min(g.rows-1,Math.max(0,(lat-g.S)/g.dLat-.5)),r0=Math.floor(v),r1=Math.min(g.rows-1,r0+1),fv=v-r0;
-    for(let x=0;x<g.CW;x++){
-      const u=Math.min(g.cols-1,Math.max(0,(x+.5)/g.CW*g.cols-.5)),c0=Math.floor(u),c1=Math.min(g.cols-1,c0+1),fu=u-c0;
-      const p=(f[r0*g.cols+c0]*(1-fu)+f[r0*g.cols+c1]*fu)*(1-fv)+(f[r1*g.cols+c0]*(1-fu)+f[r1*g.cols+c1]*fu)*fv;
-      const c=rainColor(p);if(!c)continue;
-      const o=(y*g.CW+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3];
-    }
+  for(let i=0;i<A.length;i++){
+    const c=rainColor(A[i]+(B[i]-A[i])*t);if(!c)continue;
+    const o=i*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=c[3];
   }
   ctx.putImageData(img,0,0);return cv.toDataURL("image/png");
 }
@@ -1275,7 +1283,7 @@ async function buildModel(){
   const my=++model.token;model.ok=false;model.loading=true;syncControls();
   $("radarAgo").textContent="Loading rain forecast…";$("radarTime").textContent="—";
   try{
-    const b=map.getBounds().pad(.3),cols=12,rows=8;
+    const b=map.getBounds().pad(.3),cols=16,rows=10;
     const S=Math.max(-80,b.getSouth()),N=Math.min(80,b.getNorth()),W=b.getWest(),E=b.getEast();
     const dLat=(N-S)/rows,dLon=(E-W)/cols,lats=[],lons=[];
     for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){lats.push((S+(r+.5)*dLat).toFixed(2));lons.push((W+(c+.5)*dLon).toFixed(2))}
@@ -1284,15 +1292,14 @@ async function buildModel(){
     if(my!==model.token)return;
     const hours=j[0].hourly.time.map(t=>Date.parse(t+"Z")),H=hours.length;
     const grids=hours.map((_,h)=>Float32Array.from(j,x=>Math.max(0,x.hourly.precipitation[h]||0)));
-    const mS=mercY(S),mN=mercY(N),wRad=(E-W)*Math.PI/180,CW=360,CH=Math.min(480,Math.max(120,Math.round(CW*(mN-mS)/wRad)));
-    const g={cols,rows,S,N,dLat,mS,mN,CW,CH};
+    const mS=mercY(S),mN=mercY(N),wRad=(E-W)*Math.PI/180,CW=640,CH=Math.min(740,Math.max(200,Math.round(CW*(mN-mS)/wRad)));
+    const g={cols,rows,S,N,dLat,mS,mN,CW,CH};prepGrid(g);
+    const ups=grids.map(f=>upsample(f,g));
     const urls=[],times=[];
     for(let h=0;h<H;h++){
       const steps=h===H-1?1:SUB;
       for(let k=0;k<steps;k++){
-        const t=k/SUB,f=new Float32Array(cols*rows);
-        for(let i=0;i<f.length;i++)f[i]=grids[h][i]+((h<H-1?grids[h+1][i]:grids[h][i])-grids[h][i])*t;
-        urls.push(fieldToURL(f,g));times.push(hours[h]+k*(3600e3/SUB));
+        urls.push(frameURL(ups[h],ups[Math.min(h+1,H-1)],k/SUB,g));times.push(hours[h]+k*(3600e3/SUB));
       }
     }
     if(my!==model.token)return;
