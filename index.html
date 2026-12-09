@@ -982,7 +982,9 @@ async function airRaw(lat,lon){
   return await r.json();
 }
 
+let placeSeq=0;
 async function loadPlace(place, save=true){
+  placeSeq++;
   showLoading(true);
   try{
     state.place=place;
@@ -1536,13 +1538,41 @@ $("searchForm").addEventListener("submit",async e=>{
   closeSearch(); showLoading(true,"Finding weather…");
   try{await loadPlace(await geocode(q))}catch(err){showToast(err.message||"Location not found.","error");showLoading(false)}
 });
-$("locationBtn").onclick=()=>{
-  if(!navigator.geolocation){showToast("Geolocation is not supported by this browser.","error");return}
+/* ---------- Auto-detect location ---------- */
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))]);
+function getPosition(){
+  return new Promise((res,rej)=>{
+    if(!navigator.geolocation)return rej(new Error("unsupported"));
+    navigator.geolocation.getCurrentPosition(p=>res(p.coords),rej,{enableHighAccuracy:false,timeout:10000,maximumAge:600000});
+  });
+}
+async function placeName(la,lo){
+  try{
+    const r=await withTimeout(fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=en`),4500);
+    if(r.ok){const j=await r.json();const name=j.city||j.locality||j.principalSubdivision;if(name)return{name,country:j.countryName||""}}
+  }catch(e){}
+  return{name:"My Location",country:""};
+}
+async function ipLocation(){
+  const tries=[
+    async()=>{const j=await (await fetch("https://ipwho.is/")).json();if(!j.success||j.latitude==null)throw 0;return{name:j.city||j.region,country:j.country||"",latitude:+j.latitude,longitude:+j.longitude}},
+    async()=>{const j=await (await fetch("https://get.geojs.io/v1/ip/geo.json")).json();if(!j.latitude)throw 0;return{name:j.city||j.region,country:j.country||"",latitude:+j.latitude,longitude:+j.longitude}}
+  ];
+  for(const f of tries){try{const p=await withTimeout(f(),5000);if(p&&p.name&&isFinite(p.latitude))return p}catch(e){}}
+  return null;
+}
+async function detectPlace(){
+  try{const c=await getPosition();const n=await placeName(c.latitude,c.longitude);return Object.assign(n,{latitude:c.latitude,longitude:c.longitude,source:"gps"})}catch(e){}
+  const ip=await ipLocation();
+  return ip?Object.assign(ip,{source:"ip"}):null;
+}
+$("locationBtn").onclick=async()=>{
   showLoading(true,"Getting your location…");
-  navigator.geolocation.getCurrentPosition(
-    p=>loadPlace({name:"My Location",country:"",latitude:p.coords.latitude,longitude:p.coords.longitude},false),
-    ()=>{showLoading(false);showToast("Location permission was not available. Search for a city instead.","error");}
-  );
+  try{
+    const c=await getPosition();
+    const n=await placeName(c.latitude,c.longitude);
+    await loadPlace(Object.assign(n,{latitude:c.latitude,longitude:c.longitude}),false);
+  }catch(e){showLoading(false);showToast("Location permission was not available. Search for a city instead.","error")}
 };
 $("unitBtn").onclick=()=>{state.unit=state.unit==="C"?"F":"C";localStorage.setItem("unit",state.unit);render(false)};
 
@@ -1650,7 +1680,15 @@ window.addEventListener("scroll",()=>$("toTop").classList.toggle("show",window.s
 initThemes();
 setFavBtn(false);
 renderHistory();renderFavorites();observeReveals();
-loadPlace(state.place,false);
+(async function boot(){
+  /* Show the default city right away, detect the real location in parallel */
+  const first=loadPlace(state.place,false);
+  const [p]=await Promise.all([detectPlace(),first]);
+  if(p&&placeSeq===1){   /* skip if the user already picked a place */
+    await loadPlace(p,false);
+    if(p.source==="ip")showToast(`Showing ${p.name} based on your network. Tap “My location” for a precise reading.`,"success");
+  }
+})();
 window.addEventListener("load",()=>{setTimeout(()=>map.invalidateSize(),300);if(liteParam==="1")document.body.classList.add("lite");else if(liteParam!=="0")setTimeout(checkPerf,3000)});
 let rsT;window.addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>map.invalidateSize(),150)});
 document.addEventListener("visibilitychange",()=>{document.body.classList.toggle("paused",document.hidden);if(document.hidden)pausePlayer()});
